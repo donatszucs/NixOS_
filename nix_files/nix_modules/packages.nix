@@ -9,9 +9,6 @@
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
 
-  # Flatpak support
-  services.flatpak.enable = true;
-
   programs.hyprlock.enable = true;
 
   programs.nix-ld.enable = true;
@@ -125,6 +122,7 @@
     meld # GUI diff and merge tool
 
     # -- Applications --
+    stremio-linux-shell
     caprine-bin
     vscode
     antigravity-ide
