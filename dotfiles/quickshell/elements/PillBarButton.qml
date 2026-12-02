@@ -300,7 +300,8 @@ ModuleButton {
             id: _pillCustomContent
             anchors.fill: parent
             z: 6
-            visible: children.length > 0 && opacity > 0
+            visible: children.length > 0
+            enabled: opacity > 0
             opacity: root.expanded ? 0.0 : 1.0
 
             Behavior on opacity {

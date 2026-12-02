@@ -122,8 +122,21 @@ ExpandableModule {
     }
     readonly property real thumbnailHeight: cardHeight - Theme.cardHeaderHeight
 
+    Text {
+        id: collapsedTitleMeasure
+        visible: false
+        text: nowPlayingModule.titleText
+        font.family: Theme.font
+        font.pixelSize: Theme.fontSize - 1
+        font.bold: true
+    }
+
+    readonly property real _collapsedNaturalRowWidth:
+        (!isNothingPlaying ? (4 + 16 + 6) : 0)
+        + Math.min(collapsedTitleMeasure.implicitWidth + 10, 150)
+
     expandedHeight: targetCardHeight + Theme.moduleHeight + nowPlayingModule.titleBarHeight + Theme.dropdownMargin
-    naturalWidth: Math.max(70, Math.min(200, Math.round(collapsedRow.implicitWidth + 26)))
+    naturalWidth: Math.max(70, Math.min(200, Math.round(_collapsedNaturalRowWidth + 26)))
     dropdownAlignment: "right"
 
     leftCornerStyle: "side"

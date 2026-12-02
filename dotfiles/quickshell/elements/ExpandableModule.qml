@@ -68,17 +68,8 @@ ModuleButton {
     property real naturalWidth: _headerPill.textImplicitWidth > 0
         ? Math.max(50, Math.round(_headerPill.textImplicitWidth + 38))
         : 50
-    property real _latchedWidth: 50
-    onNaturalWidthChanged: {
-        if (!expanded && !pillDropped && !_headerPillYAnim.running && naturalWidth > 0) {
-            _latchedWidth = naturalWidth
-        }
-    }
-    Component.onCompleted: {
-        if (naturalWidth > 0) _latchedWidth = naturalWidth
-    }
 
-    property int collapsedWidth: Math.round((expanded || pillDropped || _headerPillYAnim.running) ? _latchedWidth : naturalWidth)
+    property int collapsedWidth: Math.round(naturalWidth > 0 ? naturalWidth : 50)
     implicitWidth: (root.bodyExpanded && shrinkEnabled) ? 100 : collapsedWidth
 
     // ── Close Button Configuration ───────────────────────────────
@@ -338,7 +329,6 @@ ModuleButton {
 
     onExpandedChanged: {
         if (expanded) {
-            if (!pillDropped && naturalWidth > 0) _latchedWidth = naturalWidth
             SharedState.setActiveModule(root)
             root._setPillDropped(true)
             if (!_headerPillYAnim.running && Math.abs(_headerPill.y - Theme.moduleHeight) < 0.5) {
