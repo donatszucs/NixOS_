@@ -13,6 +13,7 @@ ModuleButton {
     id: launcherModule
     label: ""
     noHoverColorChange: launcherModule.expanded
+    noPressColorChange: launcherModule.expanded
     property string screenName: ""
     property int activeDragCount: (activeWorkspaces ? activeWorkspaces.activeDragCount : 0) + (otherWorkspaces ? otherWorkspaces.activeDragCount : 0) + (specialWorkspaces ? specialWorkspaces.activeDragCount : 0)
     clip: false
@@ -58,7 +59,7 @@ ModuleButton {
 
     property int  panelWidth:  400
     property int  maxVisible:  6
-    property int  padding:    10
+    property int  padding:    Theme.cardPadding
 
     // JS array of DesktopEntry objects matching the current search
     property var filteredApps: []
@@ -74,12 +75,11 @@ ModuleButton {
         return false;
     }
 
-    radius: Theme.moduleEdgeRadius - 2
-    bottomLeftRadius:  launcherModule.expanded ? Theme.expandedModuleRadius : Theme.moduleEdgeRadius + 2
-    bottomRightRadius: launcherModule.expanded ? Theme.expandedModuleRadius : Theme.moduleEdgeRadius + 2
+    radius: launcherModule.expanded ? Theme.cardRadius : (Theme.moduleEdgeRadius - 2)
+    Behavior on radius { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
     
     anchors.topMargin: 4
-    cursorShape: Qt.PointingHandCursor
+    cursorShape: launcherModule.expanded ? Qt.ArrowCursor : Qt.PointingHandCursor
 
     hovered: !launcherModule.expanded && menuMouseArea.containsMouse
     pressed: !launcherModule.expanded && menuMouseArea.pressed
@@ -87,8 +87,16 @@ ModuleButton {
     property real expandWidthProgress: launcherModule.expanded ? 1.0 : 0.0
     Behavior on expandWidthProgress { NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic } }
 
-    implicitWidth:  headerRow.implicitWidth + (Math.max(panelWidth, headerRow.implicitWidth) - headerRow.implicitWidth) * expandWidthProgress
-    implicitHeight: launcherModule.expanded ? dropPanel.implicitHeight : Theme.moduleHeight - 4
+    readonly property real _headerExpandedInset: (Theme.cardHeaderHeight - (Theme.moduleHeight - 4)) / 2
+    property real headerHorizontalMargin: launcherModule.expanded ? _headerExpandedInset : 0
+    Behavior on headerHorizontalMargin { NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic } }
+
+    readonly property real _collapsedWidth: headerRow.implicitWidth
+    readonly property real _expandedWidth: Math.max(panelWidth, _collapsedWidth + _headerExpandedInset * 2)
+    readonly property real _expandedHeight: Theme.cardHeaderHeight + bodyCol.implicitHeight + Theme.cardPadding * 2
+
+    implicitWidth:  _collapsedWidth + (_expandedWidth - _collapsedWidth) * expandWidthProgress
+    implicitHeight: launcherModule.expanded ? _expandedHeight : (Theme.moduleHeight - 4)
 
     Behavior on implicitHeight { NumberAnimation { duration: Theme.verticalDuration;   easing.type: Easing.OutCubic } }
 
@@ -142,10 +150,6 @@ ModuleButton {
         z: -1
 
         radius: launcherModule.radius
-        topLeftRadius: launcherModule.topLeftRadius
-        topRightRadius: launcherModule.topRightRadius
-        bottomLeftRadius: launcherModule.bottomLeftRadius
-        bottomRightRadius: launcherModule.bottomRightRadius
 
         color: launcherModule.colorAdaptive
         border.color: launcherModule.borderColorAdaptive
@@ -154,8 +158,6 @@ ModuleButton {
         Behavior on color {
             ColorAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic }
         }
-        Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
-        Behavior on bottomRightRadius { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
 
         layer.enabled: launcherModule.shadowEnabled
         layer.smooth: true
@@ -185,40 +187,6 @@ ModuleButton {
             shadowVerticalOffset: launcherModule.expanded ? (2 + shadowPulse * 2) : 4
             shadowColor: Qt.rgba(launcherModule.shadowColor.r, launcherModule.shadowColor.g, launcherModule.shadowColor.b, (launcherModule.expanded ? 0.8 * shadowPulse : launcherModule.shadowColor.a))
         }
-    }
-
-    Rectangle {
-        id: headerBg
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        height: Theme.moduleHeight - 4
-        color: Qt.rgba(Theme.palettePaper.r, Theme.palettePaper.g, Theme.palettePaper.b, 0.15) // Darkens the header area
-        visible: launcherModule.expanded
-        
-        radius: launcherModule.radius
-        topLeftRadius: launcherModule.radius
-        topRightRadius: launcherModule.radius
-        bottomLeftRadius: launcherModule.expanded ? 0 : launcherModule.bottomLeftRadius
-        bottomRightRadius: launcherModule.expanded ? 0 : launcherModule.bottomRightRadius
-        
-        Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
-        Behavior on bottomRightRadius { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
-    }
-
-    InverseRadius {
-        anchors.top: headerBg.bottom
-        anchors.left: headerBg.left
-        visible: launcherModule.expanded
-        color: headerBg.color
-    }
-
-    InverseRadius {
-        cornerPosition: "topRight"
-        anchors.top: headerBg.bottom
-        anchors.right: headerBg.right
-        visible: launcherModule.expanded
-        color: headerBg.color
     }
 
     // ── Helpers ───────────────────────────────────────────────────
@@ -287,26 +255,34 @@ ModuleButton {
     }
 
     // ── Expandable panel ────────────────────────────────────────────
-    ModuleButton {
-        id: dropPanel
-        noHoverColorChange: true
-        noPressColorChange: true
-        color: "transparent"
+    BaseCard {
+        id: launcherCard
+        anchors.fill: parent
         clip: launcherModule.activeDragCount === 0
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        implicitWidth:  launcherModule.implicitWidth
-        implicitHeight: launcherModule.expanded ? panelCol.implicitHeight + 10 : Theme.moduleHeight - 4
+        radius: launcherModule.radius
+        hasHeader: true
+        headerHeight: launcherModule.expanded ? Theme.cardHeaderHeight : (Theme.moduleHeight - 4)
+        frameWidth: launcherModule.height > launcherCard.headerHeight + 1 ? 2 : 0
+        frameBottomOpacity: launcherModule.expanded ? 0.25 : 1.0
 
-        ColumnLayout {
-            id: panelCol
-            anchors { left: parent.left; right: parent.right; top: parent.top } // Reset layout spacing
-            spacing: launcherModule.padding
+        Behavior on headerHeight {
+            NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
+        }
+        Behavior on frameBottomOpacity {
+            NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
+        }
 
+        headerBar.clip: launcherModule.activeDragCount === 0
+
+        headerContent: [
             // Header row (same height as collapsed bar, keeps visual alignment)
             RowLayout {
                 id: headerRow
-                Layout.fillWidth: true
-                implicitHeight: Theme.moduleHeight - 4
+                anchors {
+                    fill: parent
+                    leftMargin: launcherModule.headerHorizontalMargin
+                    rightMargin: launcherModule.headerHorizontalMargin
+                }
                 spacing: 0
 
                 WorkspacesModule {
@@ -325,13 +301,14 @@ ModuleButton {
                 Item {
                     id: collapsedRow
                     Layout.fillWidth: true
+                    Layout.fillHeight: true
                     implicitHeight: Theme.moduleHeight - 4
                     implicitWidth: menuMouseArea.pressed
-                    ? menuText.implicitWidth + 10
-                    : menuMouseArea.containsMouse ? menuText.implicitWidth + 30 : menuText.implicitWidth + 20
+                    ? menuText.implicitWidth + 15
+                    : menuMouseArea.containsMouse ? menuText.implicitWidth + 25 : menuText.implicitWidth + 20
 
                     Behavior on implicitWidth {
-                        NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutBack}
+                        NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic}
                     }
                     
                     Text {
@@ -407,279 +384,282 @@ ModuleButton {
                     onDismissPreview: (address) => launcherModule.dismissPreview(address)
                 }
             }
+        ]
 
-            ColumnLayout {
+        ColumnLayout {
+            id: bodyCol
+            anchors {
+                top: launcherCard.headerBar.bottom
+                left: parent.left
+                right: parent.right
+                topMargin: Theme.cardPadding
+                leftMargin: Theme.cardPadding
+                rightMargin: Theme.cardPadding
+            }
+            spacing: launcherModule.padding
+            enabled: launcherModule.expanded
+            opacity: launcherModule.expanded ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
+
+            RowLayout {
                 Layout.fillWidth: true
                 spacing: launcherModule.padding
-                opacity: launcherModule.expanded ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: launcherModule.padding
-                    Layout.leftMargin: launcherModule.padding
-                    Layout.rightMargin: launcherModule.padding
-                
-                    ModuleButton {
-                        variant: "light"
-                        Layout.fillWidth: true
-                        implicitHeight: Theme.moduleHeight
-                        label: ""
-                        textFont: Theme.fontSize + 4
-                        cursorShape: Qt.PointingHandCursor
-
-                        radius: Theme.cardButtonRadius
-                        border.width: 2
-
-                        onClicked: {
-                            launcherModule.expanded = false;
-                            launcherModule.toggleWallpaperPicker();
-                        }
-                    }
-                
-                    ModuleButton {
-                        variant: "light"
-                        Layout.fillWidth: true
-                        implicitHeight: Theme.moduleHeight
-                        label: "󰌆"
-                        textFont: Theme.fontSize + 4
-                        cursorShape: Qt.PointingHandCursor
-
-                        radius: Theme.cardButtonRadius
-                        border.width: 2
-                        
-                        onClicked: {
-                            launcherModule.expanded = false;
-                            launcherModule.toggleBitwardenMenu();
-                        }
-                    }
-
-                    ModuleButton {
-                        variant: "light"
-                        Layout.fillWidth: true
-                        implicitHeight: Theme.moduleHeight
-                        label: ""
-                        textFont: Theme.fontSize + 4
-                        cursorShape: Qt.PointingHandCursor
-
-                        radius: Theme.cardButtonRadius
-                        border.width: 2
-
-                        onClicked: {
-                            launcherModule.expanded = false;
-                            launcherModule.toggleClipboardHistory();
-                        }
-                    }
-
-                    ModuleButton {
-                        variant: launcherModule.isSpecialActive("spotify") ? "dark" : "light"
-                        Layout.fillWidth: true
-                        implicitHeight: Theme.moduleHeight
-                        label: ""
-                        textFont: Theme.fontSize + 4
-                        cursorShape: Qt.PointingHandCursor
-
-                        radius: Theme.cardButtonRadius
-                        border.width: 2
-
-                        onClicked: {
-                            launcherModule.expanded = false;
-                            specialWorkspaces.toggleSpecial("spotify");
-                        }
-                    }
-
-                    ModuleButton {
-                        variant: launcherModule.isSpecialActive("messenger") ? "dark" : "light"
-                        Layout.fillWidth: true
-                        implicitHeight: Theme.moduleHeight
-                        label: "󰈎"
-                        textFont: Theme.fontSize + 4
-                        cursorShape: Qt.PointingHandCursor
-
-                        radius: Theme.cardButtonRadius
-                        border.width: 2
-
-                        onClicked: {
-                            launcherModule.expanded = false;
-                            specialWorkspaces.toggleSpecial("messenger");
-                        }
-                    }
-                }
-
-                // App list
-                Rectangle {
-                    id: appListRect
-                    Layout.fillWidth: true
-                    Layout.leftMargin: launcherModule.padding
-                    Layout.rightMargin: launcherModule.padding
-                    property int visibleItems: launcherModule.filteredApps.length > 0
-                        ? Math.min(launcherModule.filteredApps.length, launcherModule.maxVisible)
-                        : 0
-                    implicitHeight: visibleItems > 0
-                        ? (visibleItems * Theme.listHeight + (visibleItems - 1) * 5) // item height + spacing
-                        : 0
-                    color: "transparent"
-                    radius: Theme.cardItemRadius
-                    clip: true
-                    layer.enabled: true
-                    layer.smooth: true
-                    layer.effect: MultiEffect {
-                        maskEnabled: true
-                        maskSource: appListMask
-                    }
-
-                    Item {
-                        id: appListMask
-                        anchors.fill: parent
-                        visible: false
-                        layer.enabled: true
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: appListRect.radius
-                            color: "black"
-                        }
-                    }
-
-                    ListView {
-                        id: appList
-                        anchors.fill: parent
-                        model: launcherModule.filteredApps
-                        clip: true
-                        spacing: 5
-                        focus: false
-                        delegate: ListButton {
-                            required property var modelData
-                            required property int index
-
-                            id: appButton
-                            width: appList.width
-                            height: Theme.listHeight
-                            highlighted: index === appList.currentIndex
-                            hoverEnabled: false
-                            text: modelData.name
-                            trailingIcon: "󰅂"
-
-                            iconContent: IconImage {
-                                anchors.centerIn: parent
-                                implicitSize: Theme.moduleHeight - 10
-                                source: modelData.icon !== "" ? Quickshell.iconPath(modelData.icon) : ""
-                                visible: modelData.icon !== ""
-                                scale: appButton.pressed ? 0.92 : (appButton.lit ? 1.08 : 1.0)
-                                Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
-                            }
-
-                            onEntered: appList.currentIndex = index
-                            onClicked: {
-                                launcherModule.launchApp(modelData)
-                                launcherModule.expanded = false
-                            }
-                        }
-                    }
-                }
-
-                // Search bar
+            
                 ModuleButton {
+                    variant: "light"
                     Layout.fillWidth: true
-                    Layout.leftMargin: launcherModule.padding
-                    Layout.rightMargin: launcherModule.padding
-                    Layout.topMargin: - launcherModule.padding
-                    implicitHeight: Theme.listHeight
-                    color: "transparent"
-                    radius: Theme.moduleEdgeRadius
+                    implicitHeight: Theme.moduleHeight
+                    label: ""
+                    textFont: Theme.fontSize + 4
                     cursorShape: Qt.PointingHandCursor
 
-                    TextInput {
-                        id: searchField
-                        anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
-                        color: Theme.textPrimary
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSize * 1.3
+                    radius: Theme.cardButtonRadius
+                    border.width: 2
+
+                    onClicked: {
+                        launcherModule.expanded = false;
+                        launcherModule.toggleWallpaperPicker();
+                    }
+                }
+            
+                ModuleButton {
+                    variant: "light"
+                    Layout.fillWidth: true
+                    implicitHeight: Theme.moduleHeight
+                    label: "󰌆"
+                    textFont: Theme.fontSize + 4
+                    cursorShape: Qt.PointingHandCursor
+
+                    radius: Theme.cardButtonRadius
+                    border.width: 2
+                    
+                    onClicked: {
+                        launcherModule.expanded = false;
+                        launcherModule.toggleBitwardenMenu();
+                    }
+                }
+
+                ModuleButton {
+                    variant: "light"
+                    Layout.fillWidth: true
+                    implicitHeight: Theme.moduleHeight
+                    label: ""
+                    textFont: Theme.fontSize + 4
+                    cursorShape: Qt.PointingHandCursor
+
+                    radius: Theme.cardButtonRadius
+                    border.width: 2
+
+                    onClicked: {
+                        launcherModule.expanded = false;
+                        launcherModule.toggleClipboardHistory();
+                    }
+                }
+
+                ModuleButton {
+                    variant: launcherModule.isSpecialActive("spotify") ? "dark" : "light"
+                    Layout.fillWidth: true
+                    implicitHeight: Theme.moduleHeight
+                    label: ""
+                    textFont: Theme.fontSize + 4
+                    cursorShape: Qt.PointingHandCursor
+
+                    radius: Theme.cardButtonRadius
+                    border.width: 2
+
+                    onClicked: {
+                        launcherModule.expanded = false;
+                        specialWorkspaces.toggleSpecial("spotify");
+                    }
+                }
+
+                ModuleButton {
+                    variant: launcherModule.isSpecialActive("messenger") ? "dark" : "light"
+                    Layout.fillWidth: true
+                    implicitHeight: Theme.moduleHeight
+                    label: "󰈎"
+                    textFont: Theme.fontSize + 4
+                    cursorShape: Qt.PointingHandCursor
+
+                    radius: Theme.cardButtonRadius
+                    border.width: 2
+
+                    onClicked: {
+                        launcherModule.expanded = false;
+                        specialWorkspaces.toggleSpecial("messenger");
+                    }
+                }
+            }
+
+            // App list
+            Rectangle {
+                id: appListRect
+                Layout.fillWidth: true
+                property int visibleItems: launcherModule.filteredApps.length > 0
+                    ? Math.min(launcherModule.filteredApps.length, launcherModule.maxVisible)
+                    : 0
+                implicitHeight: visibleItems > 0
+                    ? (visibleItems * Theme.listHeight + (visibleItems - 1) * 5) // item height + spacing
+                    : 0
+                color: "transparent"
+                radius: Theme.cardItemRadius
+                clip: true
+                layer.enabled: true
+                layer.smooth: true
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: appListMask
+                }
+
+                Item {
+                    id: appListMask
+                    anchors.fill: parent
+                    visible: false
+                    layer.enabled: true
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: appListRect.radius
+                        color: "black"
+                    }
+                }
+
+                ListView {
+                    id: appList
+                    anchors.fill: parent
+                    model: launcherModule.filteredApps
+                    clip: true
+                    spacing: 5
+                    focus: false
+                    delegate: ListButton {
+                        required property var modelData
+                        required property int index
+
+                        id: appButton
+                        width: appList.width
+                        height: Theme.listHeight
+                        highlighted: index === appList.currentIndex
+                        hoverEnabled: false
+                        text: modelData.name
+                        trailingIcon: "󰅂"
+
+                        iconContent: IconImage {
+                            anchors.centerIn: parent
+                            implicitSize: Theme.moduleHeight - 10
+                            source: modelData.icon !== "" ? Quickshell.iconPath(modelData.icon) : ""
+                            visible: modelData.icon !== ""
+                            scale: appButton.pressed ? 0.92 : (appButton.lit ? 1.08 : 1.0)
+                            Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
+                        }
+
+                        onEntered: appList.currentIndex = index
+                        onClicked: {
+                            launcherModule.launchApp(modelData)
+                            launcherModule.expanded = false
+                        }
+                    }
+                }
+            }
+
+            // Search bar
+            ModuleButton {
+                Layout.fillWidth: true
+                Layout.topMargin: - launcherModule.padding
+                implicitHeight: Theme.listHeight
+                color: "transparent"
+                radius: Theme.moduleEdgeRadius
+                cursorShape: Qt.PointingHandCursor
+
+                TextInput {
+                    id: searchField
+                    anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                    color: Theme.textPrimary
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSize * 1.3
+                    font.bold: true
+                    
+                    verticalAlignment: TextInput.AlignVCenter
+                    horizontalAlignment: TextInput.AlignHCenter 
+                    focus: true
+
+                    // Completely hide the default cursor
+                    cursorDelegate: Item {}
+
+                    // Dynamic flashing underline bar
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 2
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        
+                        // Match text width. If empty, default to a 20px dash.
+                        width: searchField.text.length > 0 ? searchField.contentWidth + 8 : placeholder.contentWidth + 8
+                        height: 2
+                        color: Theme.textPrimary 
+                        radius: 1 
+
+                        // Smoothly animate the bar growing/shrinking as you type
+                        Behavior on width {
+                            NumberAnimation { duration: 100; easing.type: Easing.OutQuad }
+                        }
+
+                        // The breathing animation
+                        SequentialAnimation on opacity {
+                            loops: Animation.Infinite
+                            running: searchField.activeFocus && !SharedState.vramSavingMode // Only breathe when focused
+                            
+                            NumberAnimation { 
+                                to: 0.3
+                                duration: 2000 // 1 second to exhale
+                                easing.type: Easing.InOutSine 
+                            }
+                            NumberAnimation { 
+                                to: 1.0 // Fades back to full opacity
+                                duration: 1000 // 1 second to inhale
+                                easing.type: Easing.InOutSine 
+                            }
+                        }
+                    }
+
+                    Text {
+                        id: placeholder
+                        anchors.centerIn: parent
+                        text: "search apps" 
+                        
+                        color: launcherModule.textColor
+                        opacity: 0.5 
+                        font.family: parent.font.family
+                        font.pixelSize: parent.font.pixelSize
                         font.bold: true
                         
-                        verticalAlignment: TextInput.AlignVCenter
-                        horizontalAlignment: TextInput.AlignHCenter 
-                        focus: true
-
-                        // Completely hide the default cursor
-                        cursorDelegate: Item {}
-
-                        // Dynamic flashing underline bar
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 2
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            
-                            // Match text width. If empty, default to a 20px dash.
-                            width: searchField.text.length > 0 ? searchField.contentWidth + 8 : placeholder.contentWidth + 8
-                            height: 2
-                            color: Theme.textPrimary 
-                            radius: 1 
-
-                            // Smoothly animate the bar growing/shrinking as you type
-                            Behavior on width {
-                                NumberAnimation { duration: 100; easing.type: Easing.OutQuad }
-                            }
-
-                            // The breathing animation
-                            SequentialAnimation on opacity {
-                                loops: Animation.Infinite
-                                running: searchField.activeFocus && !SharedState.vramSavingMode // Only breathe when focused
-                                
-                                NumberAnimation { 
-                                    to: 0.3
-                                    duration: 2000 // 1 second to exhale
-                                    easing.type: Easing.InOutSine 
-                                }
-                                NumberAnimation { 
-                                    to: 1.0 // Fades back to full opacity
-                                    duration: 1000 // 1 second to inhale
-                                    easing.type: Easing.InOutSine 
-                                }
-                            }
+                        visible: searchField.text.length === 0
+                    }
+                    onTextEdited: {
+                        launcherModule.filterApps(text)
+                        appList.currentIndex = 0
+                    }
+                    Keys.onEscapePressed: launcherModule.expanded = false
+                    Keys.onReturnPressed: {
+                        var idx = appList.currentIndex >= 0 ? appList.currentIndex : 0
+                        if (launcherModule.filteredApps.length > 0) {
+                            launcherModule.launchApp(launcherModule.filteredApps[idx])
+                            launcherModule.expanded = false
                         }
-
-                        Text {
-                            id: placeholder
-                            anchors.centerIn: parent
-                            text: "search apps" 
-                            
-                            color: launcherModule.textColor
-                            opacity: 0.5 
-                            font.family: parent.font.family
-                            font.pixelSize: parent.font.pixelSize
-                            font.bold: true
-                            
-                            visible: searchField.text.length === 0
+                    }
+                    Keys.onDownPressed: {
+                        if (launcherModule.filteredApps.length > 0) {
+                            appList.currentIndex = Math.min(
+                                launcherModule.filteredApps.length - 1,
+                                appList.currentIndex + 1
+                            )
+                            appList.positionViewAtIndex(appList.currentIndex, ListView.Visible)
                         }
-                        onTextEdited: {
-                            launcherModule.filterApps(text)
+                    }
+                    Keys.onUpPressed: {
+                        if (appList.currentIndex > 0) {
+                            appList.currentIndex = appList.currentIndex - 1
+                            appList.positionViewAtIndex(appList.currentIndex, ListView.Visible)
+                        } else {
                             appList.currentIndex = 0
-                        }
-                        Keys.onEscapePressed: launcherModule.expanded = false
-                        Keys.onReturnPressed: {
-                            var idx = appList.currentIndex >= 0 ? appList.currentIndex : 0
-                            if (launcherModule.filteredApps.length > 0) {
-                                launcherModule.launchApp(launcherModule.filteredApps[idx])
-                                launcherModule.expanded = false
-                            }
-                        }
-                        Keys.onDownPressed: {
-                            if (launcherModule.filteredApps.length > 0) {
-                                appList.currentIndex = Math.min(
-                                    launcherModule.filteredApps.length - 1,
-                                    appList.currentIndex + 1
-                                )
-                                appList.positionViewAtIndex(appList.currentIndex, ListView.Visible)
-                            }
-                        }
-                        Keys.onUpPressed: {
-                            if (appList.currentIndex > 0) {
-                                appList.currentIndex = appList.currentIndex - 1
-                                appList.positionViewAtIndex(appList.currentIndex, ListView.Visible)
-                            } else {wd
-                                appList.currentIndex = 0
-                            }
                         }
                     }
                 }
