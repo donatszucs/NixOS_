@@ -122,17 +122,78 @@ Item {
     }
     Behavior on _frameColor { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
-    // Soft analytic drop shadow behind the unlayered Shape (keeps CurveRenderer razor-sharp)
-    RectangularShadow {
-        visible: root.shadowEnabled && width > 1 && height > 1
-        anchors.fill: parent
+    // Soft outer-only analytic drop shadow (interior masked out so translucent glass stays bright)
+    Loader {
+        id: shadowLoader
+        active: root.shadowEnabled
+        visible: active && root.width > 1 && root.height > 1
         z: -1
-        offset.x: root.shadowHorizontalOffset
-        offset.y: root.shadowVerticalOffset
-        radius: Math.min((root.topLeftRadius + root.topRightRadius + root.bottomLeftRadius + root.bottomRightRadius) / 4, height / 2)
-        blur: Math.max(4, root.shadowBlur * 10)
-        spread: 0
-        color: root.shadowColor
+
+        readonly property real blurPx: Math.max(4, root.shadowBlur * 10)
+        readonly property real pad: Math.ceil(
+            blurPx + Math.max(Math.abs(root.shadowHorizontalOffset), Math.abs(root.shadowVerticalOffset)) + 4
+        )
+
+        x: -pad
+        y: -pad
+        width: root.width + pad * 2
+        height: root.height + pad * 2
+
+        sourceComponent: Item {
+            Item {
+                id: shadowSource
+                anchors.fill: parent
+                visible: false
+                layer.enabled: shadowLoader.visible
+                layer.smooth: true
+
+                RectangularShadow {
+                    x: shadowLoader.pad
+                    y: shadowLoader.pad
+                    width: root.width
+                    height: root.height
+                    offset.x: root.shadowHorizontalOffset
+                    offset.y: root.shadowVerticalOffset
+                    topLeftRadius: btnShape.rTL
+                    topRightRadius: btnShape.rTR
+                    bottomLeftRadius: btnShape.rBL
+                    bottomRightRadius: btnShape.rBR
+                    blur: shadowLoader.blurPx
+                    spread: 0
+                    color: root.shadowColor
+                }
+            }
+
+            Item {
+                id: shadowCutoutMask
+                anchors.fill: parent
+                visible: false
+                layer.enabled: shadowLoader.visible
+                layer.smooth: true
+
+                Rectangle {
+                    x: shadowLoader.pad
+                    y: shadowLoader.pad
+                    width: root.width
+                    height: root.height
+                    topLeftRadius: btnShape.rTL
+                    topRightRadius: btnShape.rTR
+                    bottomLeftRadius: btnShape.rBL
+                    bottomRightRadius: btnShape.rBR
+                    color: "white"
+                    antialiasing: true
+                }
+            }
+
+            MultiEffect {
+                anchors.fill: parent
+                source: shadowSource
+                autoPaddingEnabled: false
+                maskEnabled: true
+                maskSource: shadowCutoutMask
+                maskInverted: true
+            }
+        }
     }
 
     // ── Unified GPU Shape: Smoked-Glass Cavity + Seamless Frame (2x supersampled for smooth AA during scaling) ──
