@@ -105,6 +105,7 @@
     wlsunset # Automatic color temperature adjustment based on time of day
     overskride
     nixfmt
+    nvd # Nix/NixOS package version diff tool
     clinfo # OpenCL device diagnostic tool
     # Double Commander file manager (wrapped with Qt5 Kvantum dark theme)
     (symlinkJoin {
@@ -133,7 +134,17 @@
     inputs.playit-nixos-module.packages."${pkgs.stdenv.hostPlatform.system}".playit
     spotify
     pkgs.vesktop
-    discord
+    # Workaround for nixpkgs discord 1.0.171 missing localModulesRoot in build_info.json
+    (discord.override {
+      unwrappedDiscord = discord.unwrappedDiscord.overrideAttrs (old: {
+        postInstall = (old.postInstall or "") + ''
+          ${jq}/bin/jq --arg root "$out/opt/Discord/modules" \
+            '. + { disableUpdater: true, localModulesRoot: $root }' \
+            "$out/opt/Discord/resources/build_info.json" > "$out/opt/Discord/resources/build_info.json.tmp"
+          mv "$out/opt/Discord/resources/build_info.json.tmp" "$out/opt/Discord/resources/build_info.json"
+        '';
+      });
+    })
     qalculate-gtk
     texliveSmall
     teams-for-linux
