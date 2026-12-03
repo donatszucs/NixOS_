@@ -75,7 +75,7 @@ PanelWindow {
         onCleared: {
             launcherModule.expanded = false
             wallpaperPicker.expanded = false
-            clipboardHistory.expanded = false
+            clipboardHistory.closeMenu()
             rbwMenu.closeMenu()
             notificationCenter.inlineReplyInputFocused = false
             windowContextMenu.close()
@@ -199,7 +199,7 @@ PanelWindow {
         onClicked: {
             launcherModule.expanded = false
             wallpaperPicker.expanded = false
-            clipboardHistory.expanded = false
+            clipboardHistory.closeMenu()
             rbwMenu.closeMenu()
             notificationCenter.isManuallyOpen = false
             windowContextMenu.close()
