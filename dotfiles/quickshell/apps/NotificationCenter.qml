@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications as Notif
@@ -67,16 +68,7 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    // ── Dynamic Per-App Color Derivation (icon hue + deterministic hash fallback) ──
-    property var appHueCache: ({})
-    property int appHueRevision: 0
-
-    function cacheAppHue(key, hue) {
-        if (!key) return
-        appHueCache[key] = hue
-        appHueRevision++
-    }
-
+    // ── Dynamic Per-App Color Derivation (deterministic name hash) ──
     function appNameHashHue(name) {
         var s = (name || "app").trim().toLowerCase()
         var h = 2166136261
@@ -112,62 +104,6 @@ Item {
             b * (1 - mix) + p.b * mix,
             1.0
         )
-    }
-
-    function extractDominantHue(data) {
-        var bins = new Array(24)
-        var sinSum = new Array(24)
-        var cosSum = new Array(24)
-        for (var b = 0; b < 24; ++b) { bins[b] = 0; sinSum[b] = 0; cosSum[b] = 0 }
-        var totalWeight = 0
-
-        for (var i = 0; i < data.length; i += 4) {
-            var a = data[i + 3] / 255.0
-            if (a < 0.35) continue
-            var r = data[i] / 255.0
-            var g = data[i + 1] / 255.0
-            var bl = data[i + 2] / 255.0
-            var max = Math.max(r, g, bl)
-            var min = Math.min(r, g, bl)
-            var chroma = max - min
-            if (chroma < 0.12 || max < 0.14) continue
-            var sat = chroma / max
-            if (sat < 0.18) continue
-
-            var hue = 0
-            if (max === r)      hue = ((g - bl) / chroma + (g < bl ? 6 : 0)) / 6.0
-            else if (max === g) hue = ((bl - r) / chroma + 2) / 6.0
-            else                hue = ((r - g) / chroma + 4) / 6.0
-
-            var w = a * chroma * sat
-            var idx = Math.floor(hue * 24) % 24
-            var ang = hue * Math.PI * 2
-            bins[idx] += w
-            sinSum[idx] += Math.sin(ang) * w
-            cosSum[idx] += Math.cos(ang) * w
-            totalWeight += w
-        }
-
-        // Monochrome/symbolic icons fall back to the deterministic app-name hash
-        if (totalWeight < 1.2) return -2
-
-        var bestBin = 0
-        var bestScore = -1
-        for (var j = 0; j < 24; ++j) {
-            var score = bins[(j + 23) % 24] * 0.5 + bins[j] + bins[(j + 1) % 24] * 0.5
-            if (score > bestScore) {
-                bestScore = score
-                bestBin = j
-            }
-        }
-
-        var pIdx = (bestBin + 23) % 24
-        var nIdx = (bestBin + 1) % 24
-        var sy = sinSum[pIdx] * 0.5 + sinSum[bestBin] + sinSum[nIdx] * 0.5
-        var cx = cosSum[pIdx] * 0.5 + cosSum[bestBin] + cosSum[nIdx] * 0.5
-        var meanHue = Math.atan2(sy, cx) / (Math.PI * 2)
-        if (meanHue < 0) meanHue += 1.0
-        return meanHue
     }
 
     // IPC support for external toggle (e.g. hyprland keybinding)
@@ -585,7 +521,10 @@ Item {
         property int notifIndex: 0
         property var group: null
 
-        readonly property bool isToastActive: SharedState.isToastActive(toastRow.notif)
+        readonly property var toastState: SharedState.getActiveToast(toastRow.notif)
+        readonly property bool isToastActive: toastState !== null
+        readonly property int toastRev: toastState ? toastState.rev : 0
+        readonly property int toastDuration: toastState ? toastState.duration : 0
         readonly property bool isDismissing: SharedState.isNotificationDismissing(toastRow.notif)
         property string cachedImage: (notif && notif.image) ? notif.image : ""
 
@@ -974,27 +913,188 @@ Item {
                 }
             }
 
-            // [Row 4] Timer Progress Bar
-            Rectangle {
-                id: notifTimer
-                Layout.row: 4
-                Layout.column: 0
-                Layout.columnSpan: 2
-                Layout.fillWidth: true
-                visible: toastRow.isToastActive && toastRow.effectiveTimeout > 0
-                height: 3
-                radius: 1.5
-                color: Theme.palettePaper
-                opacity: 0.4
+        }
 
-                property real progress: 1.0
-                width: contentGrid.width * progress
-                NumberAnimation on progress {
-                    from: 1.0
-                    to: 0.0
-                    duration: toastRow.effectiveTimeout
-                    running: !SharedState.vramSavingMode && toastRow.isToastActive && toastRow.effectiveTimeout > 0
+        // Border Trace Timeout Indicator (0px layout height, smoothly unwinds clockwise)
+        Shape {
+            id: notifTimerBorder
+            anchors.fill: parent
+            z: 5
+            preferredRendererType: Shape.CurveRenderer
+            antialiasing: true
+            smooth: true
+
+            property real progress: 1.0
+            property real pulseBoost: 0.0
+            property int lastSyncedRev: 0
+
+            opacity: (toastRow.isToastActive && toastRow.toastDuration > 0 && progress > 0.002) ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            visible: opacity > 0 && width > 6 && height > 6
+
+            readonly property real pad: 1.0
+            readonly property real x1: pad
+            readonly property real y1: pad
+            readonly property real x2: Math.max(x1, width - pad)
+            readonly property real y2: Math.max(y1, height - pad)
+            readonly property real cx: (x1 + x2) / 2
+            readonly property real r: Math.max(0, Math.min(toastRow.radius - pad, (x2 - x1) / 2, (y2 - y1) / 2))
+            readonly property real trimStart: Math.max(0, Math.min(1, 1.0 - progress))
+
+            readonly property color accentColor: toastRow.group ? toastRow.group.appAccent : Theme.palettePaper
+            readonly property color trackColor: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.13)
+            readonly property color glowColor: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.22 + 0.24 * pulseBoost)
+            readonly property color coreColor: Qt.rgba(
+                accentColor.r + (1.0 - accentColor.r) * 0.35 * pulseBoost,
+                accentColor.g + (1.0 - accentColor.g) * 0.35 * pulseBoost,
+                accentColor.b + (1.0 - accentColor.b) * 0.35 * pulseBoost,
+                0.85 + 0.15 * pulseBoost
+            )
+
+            function syncTimerAnimation() {
+                timerSeqAnim.stop()
+                pulseAnim.stop()
+                pulseBoost = 0.0
+
+                var state = SharedState.getActiveToast(toastRow.notif)
+                if (SharedState.vramSavingMode || !state || state.duration <= 0 || state.expireAt <= 0) {
+                    if (!state || state.duration <= 0 || state.expireAt <= 0) {
+                        lastSyncedRev = 0
+                    }
+                    return
                 }
+
+                var remaining = Math.max(0, state.expireAt - Date.now())
+                if (remaining <= 0) {
+                    progress = 0.0
+                    lastSyncedRev = state.rev
+                    return
+                }
+
+                var isUpdate = lastSyncedRev > 0 && lastSyncedRev !== state.rev
+                var shouldRefill = isUpdate && progress > 0.01 && progress < 0.98 && remaining > 260
+                lastSyncedRev = state.rev
+
+                var targetProgress = Math.max(0, Math.min(1, remaining / state.duration))
+                if (shouldRefill) {
+                    refillAnim.from = progress
+                    refillAnim.to = targetProgress
+                    refillAnim.duration = 180
+                    drainAnim.from = targetProgress
+                    drainAnim.to = 0.0
+                    drainAnim.duration = Math.max(1, Math.round(remaining - 180))
+                    timerSeqAnim.restart()
+                    pulseAnim.restart()
+                } else {
+                    refillAnim.from = targetProgress
+                    refillAnim.to = targetProgress
+                    refillAnim.duration = 0
+                    progress = targetProgress
+                    drainAnim.from = targetProgress
+                    drainAnim.to = 0.0
+                    drainAnim.duration = Math.max(1, Math.round(remaining))
+                    timerSeqAnim.restart()
+                    if (isUpdate) pulseAnim.restart()
+                }
+            }
+
+            Component.onCompleted: syncTimerAnimation()
+
+            Connections {
+                target: toastRow
+                function onToastRevChanged() { notifTimerBorder.syncTimerAnimation() }
+                function onNotifChanged() {
+                    notifTimerBorder.lastSyncedRev = 0
+                    notifTimerBorder.syncTimerAnimation()
+                }
+            }
+
+            Connections {
+                target: SharedState
+                function onVramSavingModeChanged() { notifTimerBorder.syncTimerAnimation() }
+            }
+
+            SequentialAnimation {
+                id: timerSeqAnim
+                NumberAnimation {
+                    id: refillAnim
+                    target: notifTimerBorder
+                    property: "progress"
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    id: drainAnim
+                    target: notifTimerBorder
+                    property: "progress"
+                    easing.type: Easing.Linear
+                }
+            }
+
+            NumberAnimation {
+                id: pulseAnim
+                target: notifTimerBorder
+                property: "pulseBoost"
+                from: 1.0
+                to: 0.0
+                duration: 320
+                easing.type: Easing.OutCubic
+            }
+
+            // Layer 1: Subtle full-perimeter track
+            ShapePath {
+                fillColor: "transparent"
+                strokeWidth: 1.5
+                strokeColor: notifTimerBorder.trackColor
+                startX: notifTimerBorder.cx; startY: notifTimerBorder.y1
+                PathLine { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y1 }
+                PathArc  { x: notifTimerBorder.x2; y: notifTimerBorder.y1 + notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.x2; y: notifTimerBorder.y2 - notifTimerBorder.r }
+                PathArc  { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y2; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y2 }
+                PathArc  { x: notifTimerBorder.x1; y: notifTimerBorder.y2 - notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.x1; y: notifTimerBorder.y1 + notifTimerBorder.r }
+                PathArc  { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y1; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.cx; y: notifTimerBorder.y1 }
+            }
+
+            // Layer 2: Soft inward glow under-stroke
+            ShapePath {
+                fillColor: "transparent"
+                strokeWidth: 5.0
+                capStyle: ShapePath.RoundCap
+                strokeColor: notifTimerBorder.glowColor
+                trim.start: notifTimerBorder.trimStart
+                trim.end: 1.0
+                startX: notifTimerBorder.cx; startY: notifTimerBorder.y1
+                PathLine { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y1 }
+                PathArc  { x: notifTimerBorder.x2; y: notifTimerBorder.y1 + notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.x2; y: notifTimerBorder.y2 - notifTimerBorder.r }
+                PathArc  { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y2; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y2 }
+                PathArc  { x: notifTimerBorder.x1; y: notifTimerBorder.y2 - notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.x1; y: notifTimerBorder.y1 + notifTimerBorder.r }
+                PathArc  { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y1; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.cx; y: notifTimerBorder.y1 }
+            }
+
+            // Layer 3: Crisp core stroke
+            ShapePath {
+                fillColor: "transparent"
+                strokeWidth: 2.0
+                capStyle: ShapePath.RoundCap
+                strokeColor: notifTimerBorder.coreColor
+                trim.start: notifTimerBorder.trimStart
+                trim.end: 1.0
+                startX: notifTimerBorder.cx; startY: notifTimerBorder.y1
+                PathLine { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y1 }
+                PathArc  { x: notifTimerBorder.x2; y: notifTimerBorder.y1 + notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.x2; y: notifTimerBorder.y2 - notifTimerBorder.r }
+                PathArc  { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y2; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y2 }
+                PathArc  { x: notifTimerBorder.x1; y: notifTimerBorder.y2 - notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.x1; y: notifTimerBorder.y1 + notifTimerBorder.r }
+                PathArc  { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y1; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
+                PathLine { x: notifTimerBorder.cx; y: notifTimerBorder.y1 }
             }
         }
     }
@@ -1081,7 +1181,6 @@ Item {
         visible: height > 0
         clip: true
 
-        readonly property string appKey: grp.appName.trim().toLowerCase()
         readonly property string iconSource: {
             var n = grp.newest
             if (!n) return ""
@@ -1090,67 +1189,7 @@ Item {
             if (icon.indexOf("/") !== -1 || icon.startsWith("file:")) return icon
             return "image://icon/" + icon
         }
-        readonly property real sampledHue: {
-            var _ = notifCenter.appHueRevision
-            var v = notifCenter.appHueCache[grp.appKey]
-            return v !== undefined ? v : -1
-        }
-        readonly property color appAccent: notifCenter.harmonizeAppHue(
-            sampledHue >= 0 ? sampledHue : notifCenter.appNameHashHue(grp.appName)
-        )
-
-        // One-shot 16x16 icon color sampler — self-destroys as soon as the app hue is cached
-        Loader {
-            id: iconHueLoader
-            active: grp.sampledHue === -1
-                && groupIcon.status === Image.Ready
-                && grp.iconSource !== ""
-                && !SharedState.vramSavingMode
-            sourceComponent: Canvas {
-                width: 16
-                height: 16
-                opacity: 0
-                renderStrategy: Canvas.Immediate
-                readonly property string loadUrl: grp.iconSource.startsWith("/")
-                    ? ("file://" + grp.iconSource)
-                    : grp.iconSource
-                property bool handled: false
-
-                function finish(hue) {
-                    if (handled) return
-                    handled = true
-                    notifCenter.cacheAppHue(grp.appKey, hue)
-                }
-
-                Timer {
-                    interval: 1500
-                    running: true
-                    onTriggered: finish(-2)
-                }
-
-                Component.onCompleted: {
-                    if (loadUrl !== "") loadImage(loadUrl)
-                    else finish(-2)
-                }
-                onImageLoaded: {
-                    if (isImageError(loadUrl)) finish(-2)
-                    else requestPaint()
-                }
-                onPaint: {
-                    if (handled || !isImageLoaded(loadUrl)) return
-                    try {
-                        var ctx = getContext("2d")
-                        ctx.clearRect(0, 0, width, height)
-                        ctx.drawImage(loadUrl, 0, 0, width, height)
-                        var hue = notifCenter.extractDominantHue(ctx.getImageData(0, 0, width, height).data)
-                        unloadImage(loadUrl)
-                        finish(hue)
-                    } catch (e) {
-                        finish(-2)
-                    }
-                }
-            }
-        }
+        readonly property color appAccent: notifCenter.harmonizeAppHue(notifCenter.appNameHashHue(grp.appName))
 
         // ── Group Card (BaseCard enveloping app header + notifications) ──
         BaseCard {

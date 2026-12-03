@@ -409,15 +409,25 @@ Item {
     // Reconcile a ListModel (rows of a single `role`) with an ordered list of
     // values using remove/move/insert only, so delegates are kept alive and
     // can animate instead of being rebuilt.
+    function sameModelValue(a, b) {
+        if (a === b) return true
+        return !!a && !!b && a.id !== undefined && b.id !== undefined && a.id === b.id
+    }
+
     function syncModel(model, role, values) {
         for (var r = model.count - 1; r >= 0; --r) {
-            if (values.indexOf(model.get(r)[role]) < 0) model.remove(r)
+            var cur = model.get(r)[role]
+            var keep = false
+            for (var k = 0; k < values.length; ++k) {
+                if (root.sameModelValue(cur, values[k])) { keep = true; break }
+            }
+            if (!keep) model.remove(r)
         }
         for (var t = 0; t < values.length; ++t) {
-            if (t < model.count && model.get(t)[role] === values[t]) continue
+            if (t < model.count && root.sameModelValue(model.get(t)[role], values[t])) continue
             var found = -1
             for (var j = t + 1; j < model.count; ++j) {
-                if (model.get(j)[role] === values[t]) { found = j; break }
+                if (root.sameModelValue(model.get(j)[role], values[t])) { found = j; break }
             }
             if (found >= 0) {
                 model.move(found, t, 1)
@@ -459,24 +469,39 @@ Item {
     }
 
     // ── Active Toast Tracking (shared across all monitors) ──────────
-    // notification key -> expiry timestamp in ms (0 = stays until dismissed)
+    // notification key -> { startAt: ms, expireAt: ms, duration: ms, rev: int }
+    // (expireAt === 0 && duration === 0 means persistent / stays until dismissed)
     property var activeToasts: ({})
+    property int _toastRevCounter: 0
     readonly property bool hasActiveToasts: Object.keys(root.activeToasts).length > 0
 
     function getToastTimeout(n) {
         if (!n || n.urgency === Notif.NotificationUrgency.Critical) return 0
-        return n.expireTimeout > 0 ? n.expireTimeout : 5000
+        return n.expireTimeout > 0 ? Math.round(n.expireTimeout * 1000) : 5000
+    }
+
+    function getActiveToast(n) {
+        if (!n) return null
+        var entry = root.activeToasts[root.notifKey(n)]
+        return entry !== undefined ? entry : null
     }
 
     function isToastActive(n) {
-        return !!n && root.activeToasts[root.notifKey(n)] !== undefined
+        return root.getActiveToast(n) !== null
     }
 
     function markToastActive(n) {
         if (!n) return
         var timeout = root.getToastTimeout(n)
+        var now = Date.now()
         var copy = Object.assign({}, root.activeToasts)
-        copy[root.notifKey(n)] = timeout > 0 ? Date.now() + timeout : 0
+        root._toastRevCounter += 1
+        copy[root.notifKey(n)] = {
+            startAt: now,
+            expireAt: timeout > 0 ? now + timeout : 0,
+            duration: timeout > 0 ? timeout : 0,
+            rev: root._toastRevCounter
+        }
         root.activeToasts = copy
         if (timeout > 0) toastTicker.start()
     }
@@ -492,7 +517,7 @@ Item {
     // Expires toasts; only runs while at least one toast has a timeout.
     Timer {
         id: toastTicker
-        interval: 100
+        interval: 50
         repeat: true
         onTriggered: {
             var now = Date.now()
@@ -500,12 +525,12 @@ Item {
             var pending = false
             var changed = false
             for (var k in root.activeToasts) {
-                var expireAt = root.activeToasts[k]
-                if (expireAt > 0 && now >= expireAt) {
+                var entry = root.activeToasts[k]
+                if (entry && entry.expireAt > 0 && now >= entry.expireAt) {
                     changed = true
                 } else {
-                    copy[k] = expireAt
-                    if (expireAt > 0) pending = true
+                    copy[k] = entry
+                    if (entry && entry.expireAt > 0) pending = true
                 }
             }
             if (changed) root.activeToasts = copy
@@ -625,23 +650,34 @@ Item {
         imageSupported: true
         persistenceSupported: true
         onNotification: notification => {
+            var alreadyTracked = root.indexOfNotification(notification) >= 0
             notification.tracked = true
             root.addNotification(notification)
             root.markToastActive(notification)
             root.playNotificationSound(notification)
 
-            notification.closed.connect(() => {
-                root.removeNotification(notification)
-            })
+            if (!alreadyTracked) {
+                notification.closed.connect(() => {
+                    root.removeNotification(notification)
+                })
 
-            var onUpdated = function() {
-                root.addNotification(notification)
-                root.markToastActive(notification)
-                root.playNotificationSound(notification)
+                var onUpdated = function() {
+                    root.addNotification(notification)
+                    root.markToastActive(notification)
+                    root.playNotificationSound(notification)
+                }
+                notification.bodyChanged.connect(onUpdated)
+                notification.summaryChanged.connect(onUpdated)
+                notification.imageChanged.connect(onUpdated)
+
+                var onTimerMetaChanged = function() {
+                    if (root.isToastActive(notification)) {
+                        root.markToastActive(notification)
+                    }
+                }
+                notification.expireTimeoutChanged.connect(onTimerMetaChanged)
+                notification.urgencyChanged.connect(onTimerMetaChanged)
             }
-            notification.bodyChanged.connect(onUpdated)
-            notification.summaryChanged.connect(onUpdated)
-            notification.imageChanged.connect(onUpdated)
         }
     }
 
