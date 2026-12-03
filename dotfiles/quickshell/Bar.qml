@@ -129,6 +129,11 @@ PanelWindow {
         Region { item: trayModule.activeRegion }
         Region { item: systemModule.activeRegion }
 
+        // Resource Watcher interaction region (right edge)
+        Region {
+            item: sysmonApp.activeRegion
+        }
+
         // Wallpaper Picker interaction region (side edge)
         Region {
             item: wallpaperPicker
@@ -170,7 +175,7 @@ PanelWindow {
         Region { item: rbwMenu }
         Region { item: savedMenu }
         Region { item: notificationCenter }
-        Region { item: sysmonAppWrapper }
+        Region { item: sysmonApp }
 
         // Expandable module flowing backgrounds
         Region { item: clockModule.activeRegion }
@@ -339,6 +344,18 @@ PanelWindow {
 
     // ── OTHER MODULES ────────────────────────────────────────────────────────────
 
+    ResourceWatcherApp {
+        id: sysmonApp
+        screenName: modelData.name
+        anchors {
+            verticalCenter: parent.verticalCenter
+            right: parent.right
+        }
+
+        layer.enabled: true
+        layer.effect: panelShadowEffect
+    }
+
     WallpaperPicker {
         id: wallpaperPicker
         anchors {
@@ -373,24 +390,6 @@ PanelWindow {
         layer.enabled: true
         layer.effect: panelShadowEffect
     }
-
-    Item {
-        id: sysmonAppWrapper
-        anchors.left: launcherModule.right
-        anchors.right: rightRow.left
-        anchors.top: launcherModule.top
-        height: launcherModule.height
-
-        ResourceWatcherApp {
-            id: sysmonApp
-            screenName: modelData.name
-            anchors.centerIn: parent
-        }
-
-        layer.enabled: true
-        layer.effect: panelShadowEffect
-    }
-
 
     NotificationCenter {
         id: notificationCenter 
