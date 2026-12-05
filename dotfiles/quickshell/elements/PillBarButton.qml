@@ -38,6 +38,7 @@ ModuleButton {
     property int pillPaddingH: expanded ? Theme.pillExpandedPaddingH : Theme.pillCollapsedPaddingH
     property real pillColorOpacity: root.colorOpacity 
     property var pillBorderColor: null
+    property int pillBorderWidth: 1
     readonly property color effectiveBorderColor: pillBorderColor !== null
         ? pillBorderColor
         : Qt.rgba(root._derivedPillBorder.r, root._derivedPillBorder.g, root._derivedPillBorder.b, root._derivedPillBorder.a * root.pillColorOpacity * gradientOpacityBorder)
@@ -177,7 +178,7 @@ ModuleButton {
         Item {
             id: _bgImgContainer
             anchors.fill: parent
-            anchors.margins: 2
+            anchors.margins: root.pillBorderWidth
             visible: root.bgImageSource !== "" && opacity > 0
             opacity: root.expanded ? 0.0 : 1.0
 
@@ -205,10 +206,10 @@ ModuleButton {
 
                 Rectangle {
                     anchors.fill: parent
-                    topLeftRadius: Math.max(0, pillBg.topLeftRadius - 2)
-                    topRightRadius: Math.max(0, pillBg.topRightRadius - 2)
-                    bottomLeftRadius: Math.max(0, pillBg.bottomLeftRadius - 2)
-                    bottomRightRadius: Math.max(0, pillBg.bottomRightRadius - 2)
+                    topLeftRadius: Math.max(0, pillBg.topLeftRadius - root.pillBorderWidth)
+                    topRightRadius: Math.max(0, pillBg.topRightRadius - root.pillBorderWidth)
+                    bottomLeftRadius: Math.max(0, pillBg.bottomLeftRadius - root.pillBorderWidth)
+                    bottomRightRadius: Math.max(0, pillBg.bottomRightRadius - root.pillBorderWidth)
                     color: "black"
                 }
             }
@@ -225,10 +226,10 @@ ModuleButton {
 
             Rectangle {
                 anchors.fill: parent
-                topLeftRadius: Math.max(0, pillBg.topLeftRadius - 2)
-                topRightRadius: Math.max(0, pillBg.topRightRadius - 2)
-                bottomLeftRadius: Math.max(0, pillBg.bottomLeftRadius - 2)
-                bottomRightRadius: Math.max(0, pillBg.bottomRightRadius - 2)
+                topLeftRadius: Math.max(0, pillBg.topLeftRadius - root.pillBorderWidth)
+                topRightRadius: Math.max(0, pillBg.topRightRadius - root.pillBorderWidth)
+                bottomLeftRadius: Math.max(0, pillBg.bottomLeftRadius - root.pillBorderWidth)
+                bottomRightRadius: Math.max(0, pillBg.bottomRightRadius - root.pillBorderWidth)
                 visible: root.bgImageDarkOverlayOpacity > 0
                 color: Qt.rgba(Theme.paletteInk.r, Theme.paletteInk.g, Theme.paletteInk.b, root.bgImageDarkOverlayOpacity)
             }
@@ -266,7 +267,7 @@ ModuleButton {
             bottomRightRadius: parent.bottomRightRadius
             color: "transparent"
             border.color: root.effectiveBorderColor
-            border.width: 2
+            border.width: root.pillBorderWidth
 
             Behavior on border.color {
                 ColorAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }

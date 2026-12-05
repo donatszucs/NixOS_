@@ -43,7 +43,7 @@ Item {
     property bool   externalPressed: false
     property int    cursorShape: Qt.PointingHandCursor
 
-    property int    borderWidth: 2
+    property int    borderWidth: 1
     property int    radius: Theme.cardItemRadius
     property int    topLeftRadius: radius
     property int    bottomLeftRadius: radius

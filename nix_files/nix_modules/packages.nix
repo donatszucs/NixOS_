@@ -126,7 +126,6 @@
     stremio-linux-shell
     caprine-bin
     vscode
-    antigravity-ide
     antigravity-cli
     qbittorrent
     google-chrome
