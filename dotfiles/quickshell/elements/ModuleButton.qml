@@ -79,7 +79,8 @@ Rectangle {
     implicitWidth: labelText.implicitWidth + 30
     radius: 0
 
-    color: colorAdaptive
+    property bool renderBackgroundLocally: true
+    color: renderBackgroundLocally ? colorAdaptive : "transparent"
     border.width: 0
     border.color: borderColorAdaptive
     clip: true

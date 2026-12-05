@@ -1,4 +1,5 @@
 module elements
+BarSection 1.0 BarSection.qml
 BaseCard 1.0 BaseCard.qml
 BatteryBadge 1.0 BatteryBadge.qml
 ExpandableModule 1.0 ExpandableModule.qml

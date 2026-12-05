@@ -8,7 +8,7 @@ Rectangle {
     id: sysmonPanel
 
     property real targetWidth: 232
-    property real cornerSize: 26
+    property real cornerSize: Theme.inverseRadiusBase(targetWidth)
     property real cardBodyHeight: 296
     property real targetHeight: cardBodyHeight + Theme.cardMargin * 2 + cornerSize * 2
     property bool expanded: false
@@ -575,8 +575,9 @@ Rectangle {
 
         InverseRadius {
             cornerPosition: "bottomRight"
-            sizeH: sysmonPanel.cornerSize
-            sizeV: sysmonPanel.cornerSize
+            sideAxis: "horizontal"
+            sideLength: sysmonPanel.targetWidth
+            sideMaxLength: sysmonPanel.targetWidth - containerRect.topLeftRadius
             color: containerRect.color
             Layout.alignment: Qt.AlignRight
             expandingH: sysmonPanel.expanded
@@ -784,8 +785,9 @@ Rectangle {
 
         InverseRadius {
             cornerPosition: "topRight"
-            sizeH: sysmonPanel.cornerSize
-            sizeV: sysmonPanel.cornerSize
+            sideAxis: "horizontal"
+            sideLength: sysmonPanel.targetWidth
+            sideMaxLength: sysmonPanel.targetWidth - containerRect.topLeftRadius
             color: containerRect.color
             Layout.alignment: Qt.AlignRight
             expandingH: sysmonPanel.expanded

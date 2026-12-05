@@ -141,8 +141,9 @@ Rectangle {
 
         InverseRadius {
             cornerPosition: "bottomRight"
-            sizeV: targetHeight / 4
-            sizeH: targetWidth / 8
+            sideAxis: "vertical"
+            sideLength: rbwPanel.targetHeight
+            sideMaxLength: rbwPanel.targetHeight - containerRect.topLeftRadius
             color: containerRect.color
             Layout.alignment: Qt.AlignBottom
             expandingV: rbwPanel.expanded
@@ -359,8 +360,9 @@ Rectangle {
         // Inverse radius caps at the bar edge (top of the dropping panel)
         InverseRadius {
             cornerPosition: "bottomLeft"
-            sizeV: targetHeight / 4
-            sizeH: targetWidth / 8
+            sideAxis: "vertical"
+            sideLength: rbwPanel.targetHeight
+            sideMaxLength: rbwPanel.targetHeight - containerRect.topLeftRadius
             color: containerRect.color
             Layout.alignment: Qt.AlignBottom
             expandingV: rbwPanel.expanded

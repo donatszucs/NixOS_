@@ -107,7 +107,7 @@ PanelWindow {
         }
         // Left modules interaction region
         Region {
-            item: leftRow
+            item: leftSection.row
         }
 
         Region {
@@ -116,7 +116,7 @@ PanelWindow {
 
         // Right modules interaction region
         Region {
-            item: rightRow
+            item: rightSection.row
         }
 
         // Expandable module interaction regions
@@ -167,9 +167,9 @@ PanelWindow {
 
     BackgroundEffect.blurRegion: Region {
         Region { item: screenDimmer.visible ? screenDimmer : null }
-        Region { item: leftRow }
+        Region { item: leftSection.row }
         Region { item: launcherModule }
-        Region { item: rightRow }
+        Region { item: rightSection.row }
         Region { item: wallpaperPicker }
         Region { item: clipboardHistory }
         Region { item: rbwMenu }
@@ -215,27 +215,30 @@ PanelWindow {
     }
 
 
-    // Left-row spacer helpers
-    readonly property real _clockSpacerNeed: clockModule.bodyExpanded
-        ? (clockModule.expandedDropdownWidth + (2 * Theme.moduleEdgeRadius)) 
-        - (100 + weatherModule.collapsedWidth + nowPlayingModule.collapsedWidth)
-        : 0
-
-    readonly property real _weatherSpacerNeed: weatherModule.bodyExpanded
-        ? ((weatherModule.expandedDropdownWidth / 2) + (2 * Theme.moduleEdgeRadius)) - (50 + nowPlayingModule.collapsedWidth)
-        : 0
-    readonly property real _leftSpacerWidth: Math.max(_clockSpacerNeed, _weatherSpacerNeed)
-    // ── LEFT ─────────────────────────────────────────────────────────────
-    RowLayout {
-        id: leftRow
-        anchors {
-            left: parent.left
-            top: parent.top
+    // Left-row spacer — reserves enough bar width so expanded dropdowns
+    // and their proportional side inverse radii stay flush inside leftSection's flat bottom edge.
+    readonly property real _leftSpacerWidth: {
+        var edgeR = Theme.moduleEdgeRadius
+        if (clockModule.bodyExpanded) {
+            var reqC = clockModule.expandedDropdownWidth + clockModule.expandedSideRadiusH + nowPlayingModule.collapsedBottomRightRadius
+            return Math.max(0, reqC - (100 + weatherModule.collapsedWidth + nowPlayingModule.collapsedWidth))
         }
-        spacing: 0
-
-        layer.enabled: true
-        layer.effect: panelShadowEffect
+        if (weatherModule.bodyExpanded) {
+            var leftX = Math.max(edgeR + weatherModule.expandedSideRadiusH, clockModule.collapsedWidth + (100 - weatherModule.expandedDropdownWidth) / 2)
+            var reqW = leftX + weatherModule.expandedDropdownWidth + weatherModule.expandedSideRadiusH + nowPlayingModule.collapsedBottomRightRadius
+            return Math.max(0, reqW - (clockModule.collapsedWidth + 100 + nowPlayingModule.collapsedWidth))
+        }
+        if (nowPlayingModule.bodyExpanded) {
+            var reqN = nowPlayingModule.expandedDropdownWidth + nowPlayingModule.expandedSideRadiusH + edgeR
+            return Math.max(0, reqN - (clockModule.collapsedWidth + weatherModule.collapsedWidth + 100))
+        }
+        return 0
+    }
+    // ── LEFT ─────────────────────────────────────────────────────────────
+    BarSection {
+        id: leftSection
+        edge: "left"
+        shadowEffect: panelShadowEffect
 
         ClockModule {
             Layout.alignment: Qt.AlignTop
@@ -254,7 +257,7 @@ PanelWindow {
             Behavior on implicitWidth {
                 NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutQuint }
             }
-            color: nowPlayingModule.baseColor
+            color: "transparent"
         }
         NowPlayingModule {
             Layout.alignment: Qt.AlignTop
@@ -299,16 +302,10 @@ PanelWindow {
     }
 
     // ── RIGHT ────────────────────────────────────────────────────────────
-    RowLayout {
-        id: rightRow
-        anchors {
-            right: parent.right
-            top: parent.top
-        }
-        spacing: 0
-
-        layer.enabled: true
-        layer.effect: panelShadowEffect
+    BarSection {
+        id: rightSection
+        edge: "right"
+        shadowEffect: panelShadowEffect
 
         LightSwitchModule {
             Layout.alignment: Qt.AlignTop

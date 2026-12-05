@@ -249,7 +249,9 @@ Rectangle {
         InverseRadius {
             id: leftWing
             cornerPosition: "bottomRight"
-            size: Math.round(savedPanel.targetHeight / 2)
+            sideAxis: "vertical"
+            sideLength: savedPanel.targetHeight
+            sideMaxLength: Math.max(1, savedPanel.targetHeight - containerRect.topLeftRadius)
             color: containerRect.color
             Layout.alignment: Qt.AlignBottom
             expandingV: savedPanel.expanded
@@ -376,7 +378,9 @@ Rectangle {
         InverseRadius {
             id: rightWing
             cornerPosition: "bottomLeft"
-            size: Math.round(savedPanel.targetHeight / 2)
+            sideAxis: "vertical"
+            sideLength: savedPanel.targetHeight
+            sideMaxLength: Math.max(1, savedPanel.targetHeight - containerRect.topLeftRadius)
             color: containerRect.color
             Layout.alignment: Qt.AlignBottom
             expandingV: savedPanel.expanded

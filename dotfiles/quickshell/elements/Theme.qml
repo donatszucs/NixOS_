@@ -124,8 +124,32 @@ QtObject {
     readonly property real listHeight: 50
     readonly property real moduleOpacity: 0.85
     readonly property int moduleEdgeRadius: 18
-    readonly property int topCornerRadius: moduleEdgeRadius
-    readonly property int expandedTopCornerRadius: 30
+    readonly property real bezierCircleK: 0.44771525
+    readonly property real inverseRadiusSideRatio: 0.45 // protruding-side arm length ratio
+    readonly property real inverseRadiusBaseRatio: 0.075 // base-edge arm length ratio
+    readonly property real inverseRadiusBaseCurveMin: 0.45 // minimum base tangent ratio
+
+    function inverseRadiusSide(sideLength, maxLength, minRadius) {
+        var r = (minRadius !== undefined) ? minRadius : theme.moduleEdgeRadius
+        var target = Math.max(sideLength * theme.inverseRadiusSideRatio, r)
+        return (maxLength !== undefined && maxLength >= 0) ? Math.min(target, Math.max(0, maxLength)) : target
+    }
+
+    function inverseRadiusBase(sideLength, minRadius) {
+        var r = (minRadius !== undefined) ? minRadius : theme.moduleEdgeRadius
+        return Math.max(sideLength * theme.inverseRadiusBaseRatio, r)
+    }
+
+    function inverseRadiusSmoothTolerance(longArm, minRadius) {
+        var r = (minRadius !== undefined) ? minRadius : theme.moduleEdgeRadius
+        return longArm > r ? (theme.bezierCircleK * r / longArm) : theme.bezierCircleK
+    }
+
+    function inverseRadiusBaseTolerance(baseArm, longArm) {
+        if (longArm <= 0.1 || baseArm <= 0.1) return theme.bezierCircleK
+        var ratio = Math.max(theme.inverseRadiusBaseCurveMin, Math.min(1.0, baseArm / longArm))
+        return theme.bezierCircleK * ratio
+    }
 
     // ── Pill & Expanded Module Radii (Master Parameters) ─────────────
     readonly property int  pillHeight:                moduleHeight - 10

@@ -47,8 +47,9 @@ Rectangle {
 
         InverseRadius {
             cornerPosition: "bottomRight"
-            sizeH: targetHeight / 4
-            sizeV: targetWidth / 8
+            sideAxis: "horizontal"
+            sideLength: wallpaperPanel.targetWidth
+            sideMaxLength: wallpaperPanel.targetWidth - containerRect.topLeftRadius
             color: containerRect.color
             Layout.alignment: Qt.AlignRight
             expandingH: wallpaperPanel.expanded
@@ -422,8 +423,9 @@ Rectangle {
 
         InverseRadius {
             cornerPosition: "topRight"
-            sizeH: targetHeight / 4
-            sizeV: targetWidth / 8
+            sideAxis: "horizontal"
+            sideLength: wallpaperPanel.targetWidth
+            sideMaxLength: wallpaperPanel.targetWidth - containerRect.topLeftRadius
             color: containerRect.color
             Layout.alignment: Qt.AlignRight
             expandingH: wallpaperPanel.expanded

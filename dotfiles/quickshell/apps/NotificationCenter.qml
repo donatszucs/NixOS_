@@ -143,10 +143,9 @@ Item {
             Layout.alignment: Qt.AlignRight | Qt.AlignBottom
 
             cornerPosition: "bottomRight"
-            smoothCurve: true
-            smoothTolerance: 0.4477 * Theme.moduleEdgeRadius / sizeH
-            sizeH: Math.max(containerRect.implicitWidth, Theme.moduleEdgeRadius)
-            sizeV: Math.max(containerRect.implicitWidth / 8, Theme.moduleEdgeRadius)
+            sideAxis: "horizontal"
+            sideLength: containerRect.implicitWidth
+            sideMaxLength: Math.max(Theme.moduleEdgeRadius, containerRect.implicitWidth - containerRect.topLeftRadius)
             color: containerRect.color
             animated: false
         }
@@ -159,13 +158,13 @@ Item {
             Layout.alignment: Qt.AlignRight | Qt.AlignBottom
 
             cornerPosition: "bottomRight"
-            smoothCurve: true
-            smoothTolerance: 0.4477 * Theme.moduleEdgeRadius / Math.max(sizeV, 1)
-            sizeH: Math.max(containerRect.implicitHeight / 8, Theme.moduleEdgeRadius)
-            sizeV: containerRect.implicitHeight
+            sideAxis: "vertical"
+            sideLength: containerRect.implicitHeight
+            sideMaxLength: Math.max(0, containerRect.implicitHeight - Math.min(containerRect.topLeftRadius, containerRect.implicitHeight / 2))
+            minRadius: Math.min(Theme.moduleEdgeRadius, containerRect.implicitHeight / 2)
             color: containerRect.color
-            expandingH: notifCenter.isCardOpen || containerRect.implicitHeight > 1
-            expandingV: notifCenter.isCardOpen || containerRect.implicitHeight > 1
+            expandingH: notifCenter.isCardOpen || containerRect.implicitHeight > 0.1
+            expandingV: notifCenter.isCardOpen || containerRect.implicitHeight > 0.1
             animated: false
         }
 

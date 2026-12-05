@@ -296,8 +296,9 @@ Rectangle {
 
         InverseRadius {
             cornerPosition: "bottomLeft"
-            sizeH: targetWidth / 4
-            sizeV: targetWidth / 8
+            sideAxis: "horizontal"
+            sideLength: clipboardPanel.targetWidth
+            sideMaxLength: clipboardPanel.targetWidth - containerRect.topRightRadius
             color: containerRect.color
             Layout.alignment: Qt.AlignLeft
             expandingH: clipboardPanel.expanded
@@ -706,8 +707,9 @@ Rectangle {
 
         InverseRadius {
             cornerPosition: "topLeft"
-            sizeH: targetWidth / 4
-            sizeV: targetWidth / 8
+            sideAxis: "horizontal"
+            sideLength: clipboardPanel.targetWidth
+            sideMaxLength: clipboardPanel.targetWidth - containerRect.topRightRadius
             color: containerRect.color
             Layout.alignment: Qt.AlignLeft
             expandingH: clipboardPanel.expanded
