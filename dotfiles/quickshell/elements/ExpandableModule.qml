@@ -484,25 +484,32 @@ ModuleButton {
             var win = root.Window.window
             var winWidth = (win && win.width > 0) ? win.width : Screen.width
 
-            var prefX = 0
-            if (align === "left") {
-                prefX = 0
-            } else if (align === "center") {
-                prefX = (rw - w) / 2
-            } else if (align === "right") {
-                prefX = rw - w
-            } else {
-                prefX = (winWidth > 0 && gx < winWidth / 2) ? 0 : (rw - w)
+            // Final (target) width: placement is resolved against this so the
+            // overlay never slides when it hits a screen edge mid-animation.
+            var wT = (root.expanded || root.bodyExpanded || root.pillDropped) ? root.expandedDropdownWidth : w
+
+            function pref(ww) {
+                if (align === "left") return 0
+                if (align === "center") return (rw - ww) / 2
+                if (align === "right") return rw - ww
+                return (winWidth > 0 && gx < winWidth / 2) ? 0 : (rw - ww)
             }
 
             if (root.rightCornerStyle === "top" && align === "right") return rw - w
             if (root.leftCornerStyle === "top" && align === "left") return 0
 
+            var prefX = pref(w)
             if (winWidth > 0) {
                 var minX = root.leftEdgeGap - gx
-                var maxX = winWidth - root.rightEdgeGap - gx - w
-                if (minX <= maxX) {
-                    return Math.max(minX, Math.min(prefX, maxX))
+                var maxXT = winWidth - root.rightEdgeGap - gx - wT
+                if (minX <= maxXT) {
+                    // Final position, then follow the same edge-anchoring as the unclamped growth
+                    var finalX = Math.max(minX, Math.min(pref(wT), maxXT))
+                    // Blend from the natural collapsed placement to the final one in step with the width
+                    var wC = root.collapsedWidth
+                    var t = wT > wC ? Math.max(0, Math.min(1, (w - wC) / (wT - wC))) : 1
+                    var maxX = winWidth - root.rightEdgeGap - gx - w
+                    return Math.max(minX, Math.min(prefX + t * (finalX - pref(wT)), maxX))
                 }
             }
             return prefX

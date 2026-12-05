@@ -311,6 +311,10 @@ PanelWindow {
             Layout.alignment: Qt.AlignTop
             id: lightSwitchModule
         }
+        VirtualKeyboardModule {
+            Layout.alignment: Qt.AlignTop
+            id: virtualKeyboardModule
+        }
         MonitorBrightnessModule {
             Layout.alignment: Qt.AlignTop
             screenName: modelData.name
@@ -323,10 +327,6 @@ PanelWindow {
         ConnectionsModule {
             Layout.alignment: Qt.AlignTop
             id: connectionsModule
-        }
-        VirtualKeyboardModule {
-            Layout.alignment: Qt.AlignTop
-            id: virtualKeyboardModule
         }
         TrayModule {
             Layout.alignment: Qt.AlignTop

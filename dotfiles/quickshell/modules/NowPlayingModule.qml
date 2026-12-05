@@ -513,7 +513,7 @@ ExpandableModule {
         animationDuration: 350
         animationEasing: Easing.Linear
         colorKey: titleText
-        vividColor: true
+        accentColor: Theme.palettePaper
         coreOpacity: 1.0
         glowOpacity: 0.38
         trackOpacity: 0.22
