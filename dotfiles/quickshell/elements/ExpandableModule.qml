@@ -620,6 +620,7 @@ ModuleButton {
     property string pillVariant: "neutral"
     property real   pillColorOpacity: Theme.moduleOpacity
     property var    pillBorderColor: null
+    property int    pillBorderWidth: 0
     property var    pillFillColor: null
     property string expandedPillLabel: ""
     property int    expandedLabelPixelSize: Theme.fontSize + 5
@@ -749,6 +750,7 @@ ModuleButton {
         pillVariant: root.pillVariant
         pillColorOpacity: root.pillColorOpacity
         pillBorderColor: root.pillBorderColor
+        pillBorderWidth: root.pillBorderWidth
         pillFillColor: root.pillFillColor
         bgImageSource: root.pillBgImageSource
         bgImageOpacity: root.pillBgImageOpacity

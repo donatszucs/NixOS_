@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell.Widgets
 
 ModuleButton {
     id: root
@@ -8,7 +9,7 @@ ModuleButton {
     // ── Pill Scale & Hover/Press Animation (matching HeaderButton) ───
     property bool hasScaleAnimation: true
     property real normalScale: 1.0
-    property real hoverScale: 0.98
+    property real hoverScale: 0.95
     property real pressedScale: 0.90
 
     property alias pill: pillBg
@@ -39,7 +40,7 @@ ModuleButton {
     property int pillPaddingH: expanded ? Theme.pillExpandedPaddingH : Theme.pillCollapsedPaddingH
     property real pillColorOpacity: root.colorOpacity 
     property var pillBorderColor: null
-    property int pillBorderWidth: 1
+    property int pillBorderWidth: 0
     readonly property color effectiveBorderColor: pillBorderColor !== null
         ? pillBorderColor
         : Qt.rgba(root._derivedPillBorder.r, root._derivedPillBorder.g, root._derivedPillBorder.b, root._derivedPillBorder.a * root.pillColorOpacity * gradientOpacityBorder)
@@ -50,9 +51,9 @@ ModuleButton {
 
     // ── Shadow configuration ─────────────────────────────────────────
     property bool shadowEnabled: true
-    property color shadowColor: Qt.rgba(0, 0, 0, 0.85)
-    property real shadowBlur: 0.8
-    property real shadowVerticalOffset: 2
+    property color shadowColor: Qt.rgba(0, 0, 0, 1.0)
+    property real shadowBlur: 1.0
+    property real shadowVerticalOffset: 3
     property real shadowHorizontalOffset: 0
 
     property real gradientOpacityBorder: root.expanded ? 0.0 : 1.0
@@ -175,13 +176,21 @@ ModuleButton {
             }
         }
 
-        // Background album art image (collapsed only)
-        Item {
+        // Background album art image (collapsed only).
+        // ClippingRectangle clips with an analytic, anti-aliased rounded-rect shader in the
+        // item's own (scaled) space, so the edge always matches the pill outline.
+        ClippingRectangle {
             id: _bgImgContainer
             anchors.fill: parent
             anchors.margins: root.pillBorderWidth
+            color: "transparent"
             visible: root.bgImageSource !== "" && opacity > 0
             opacity: root.expanded ? 0.0 : 1.0
+
+            topLeftRadius: Math.max(0, pillBg.topLeftRadius - root.pillBorderWidth)
+            topRightRadius: Math.max(0, pillBg.topRightRadius - root.pillBorderWidth)
+            bottomLeftRadius: Math.max(0, pillBg.bottomLeftRadius - root.pillBorderWidth)
+            bottomRightRadius: Math.max(0, pillBg.bottomRightRadius - root.pillBorderWidth)
 
             Behavior on opacity {
                 NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
@@ -198,28 +207,9 @@ ModuleButton {
                 visible: false
             }
 
-            Item {
-                id: _bgImgMask
-                anchors.fill: parent
-                visible: false
-                layer.enabled: true
-                layer.smooth: true
-
-                Rectangle {
-                    anchors.fill: parent
-                    topLeftRadius: Math.max(0, pillBg.topLeftRadius - root.pillBorderWidth)
-                    topRightRadius: Math.max(0, pillBg.topRightRadius - root.pillBorderWidth)
-                    bottomLeftRadius: Math.max(0, pillBg.bottomLeftRadius - root.pillBorderWidth)
-                    bottomRightRadius: Math.max(0, pillBg.bottomRightRadius - root.pillBorderWidth)
-                    color: "black"
-                }
-            }
-
             MultiEffect {
                 anchors.fill: parent
                 source: _bgImg
-                maskEnabled: true
-                maskSource: _bgImgMask
                 opacity: root.bgImageOpacity
                 brightness: root.bgImageBrightness
                 contrast: root.bgImageContrast
@@ -227,10 +217,6 @@ ModuleButton {
 
             Rectangle {
                 anchors.fill: parent
-                topLeftRadius: Math.max(0, pillBg.topLeftRadius - root.pillBorderWidth)
-                topRightRadius: Math.max(0, pillBg.topRightRadius - root.pillBorderWidth)
-                bottomLeftRadius: Math.max(0, pillBg.bottomLeftRadius - root.pillBorderWidth)
-                bottomRightRadius: Math.max(0, pillBg.bottomRightRadius - root.pillBorderWidth)
                 visible: root.bgImageDarkOverlayOpacity > 0
                 color: Qt.rgba(Theme.paletteInk.r, Theme.paletteInk.g, Theme.paletteInk.b, root.bgImageDarkOverlayOpacity)
             }
