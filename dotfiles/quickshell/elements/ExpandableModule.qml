@@ -410,6 +410,8 @@ ModuleButton {
                 _stageOverlapTimer.restart()
             }
         } else {
+            root._wheelScrollDelta = 0
+            _wheelScrollResetTimer.stop()
             SharedState.clearActiveModule(root)
             if (!root.bodyExpanded && !_heightAnim.running && !_overlayWidthAnim.running && !_widthAnim.running) {
                 _stageOverlapTimer.stop()
@@ -515,6 +517,22 @@ ModuleButton {
             }
         }
 
+        MouseArea {
+            id: _overlayWheelArea
+            z: -1
+            anchors {
+                top: parent.top
+                topMargin: root.titleBarHeight
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+            }
+            visible: root.wheelScrollEnabled && root.contentVisible
+            enabled: root.wheelScrollEnabled && root.bodyExpanded
+            acceptedButtons: Qt.NoButton
+            onWheel: (wheel) => root._handleWheelScroll(wheel)
+        }
+
         ColumnLayout {
             id: _dropdownColumn
             visible: children.length > 0 && root.contentVisible
@@ -545,6 +563,50 @@ ModuleButton {
 
     signal pillWheel(var wheel)
     signal pillRightClicked(var mouse)
+
+    // ── Universal Wheel Scrolling (opt-in, off by default) ───────
+    property bool wheelScrollEnabled: false
+    property bool wheelScrollWhenCollapsed: false
+    property int  wheelScrollThreshold: 120
+    property int  _wheelScrollDelta: 0
+
+    // direction: -1 = scroll up / previous, +1 = scroll down / next
+    signal wheelStep(int direction)
+
+    Timer {
+        id: _wheelScrollResetTimer
+        interval: 350
+        onTriggered: root._wheelScrollDelta = 0
+    }
+
+    function _handleWheelScroll(wheel) {
+        if (!root.wheelScrollEnabled) return
+        _wheelScrollResetTimer.restart()
+
+        var dy = (wheel && wheel.angleDelta) ? wheel.angleDelta.y : 0
+        var dx = (wheel && wheel.angleDelta) ? wheel.angleDelta.x : 0
+        var delta = Math.abs(dy) >= Math.abs(dx) ? dy : -dx
+        if (delta === 0) return
+
+        if ((root._wheelScrollDelta > 0 && delta < 0)
+            || (root._wheelScrollDelta < 0 && delta > 0)) {
+            root._wheelScrollDelta = 0
+        }
+
+        root._wheelScrollDelta += delta
+
+        if (root._wheelScrollDelta >= root.wheelScrollThreshold) {
+            root._wheelScrollDelta = 0
+            root.wheelStep(-1)
+        } else if (root._wheelScrollDelta <= -root.wheelScrollThreshold) {
+            root._wheelScrollDelta = 0
+            root.wheelStep(1)
+        }
+
+        if (wheel && wheel.accepted !== undefined) {
+            wheel.accepted = true
+        }
+    }
 
     property string pillText: ""
     property real   pillPercent: 0
@@ -581,7 +643,12 @@ ModuleButton {
         visible: root.showCloseButton && (root.expanded || root.pillDropped || _closeButtonContainer.y > -_closeButtonContainer.height + 0.1)
 
         onClicked: root.collapseModule()
-        onWheel: (wheel) => root.pillWheel(wheel)
+        onWheel: (wheel) => {
+            root.pillWheel(wheel)
+            if (root.wheelScrollEnabled && (root.expanded || root.wheelScrollWhenCollapsed)) {
+                root._handleWheelScroll(wheel)
+            }
+        }
 
         property color buttonColor: Qt.rgba(
             Theme.palettePaper.r,
@@ -738,7 +805,12 @@ ModuleButton {
                     root.expanded = !root.expanded
                 }
             }
-            onWheel: (wheel) => root.pillWheel(wheel)
+            onWheel: (wheel) => {
+                root.pillWheel(wheel)
+                if (root.wheelScrollEnabled && (root.expanded || root.wheelScrollWhenCollapsed)) {
+                    root._handleWheelScroll(wheel)
+                }
+            }
         }
 
         HoverMarqueeText {

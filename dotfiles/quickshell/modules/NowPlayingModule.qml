@@ -64,10 +64,10 @@ ExpandableModule {
     readonly property bool canNext: currentPlayer && currentPlayer.canGoNext !== false
     readonly property bool canSeek: currentPlayer && (currentPlayer.canSeek || currentPlayer.positionSupported) && trackLength > 0
 
-    pillPercent: bodyExpanded ? 0 : (trackLength > 0 ? Math.round((currentPosition / trackLength) * 100) : 0)
+    readonly property bool showProgressBorder: !bodyExpanded && hasPlayer && trackLength > 0
+
+    pillPercent: 0
     pillVariant: bodyExpanded ? "neutral" : "dark"
-    pillBorderColor: bodyExpanded ? null : Qt.darker(Theme.palette("light").border, 1.2)
-    pillFillColor: bodyExpanded ? null : Qt.darker(Theme.palettePaper, 1.4)
     pillColorOpacity: 1.0
     pillBgImageSource: currentPlayer && currentPlayer.trackArtUrl ? currentPlayer.trackArtUrl : ""
     pillBgImageBrightness: 0.3
@@ -146,9 +146,17 @@ ExpandableModule {
         nowPlayingModule.doTogglePlay()
     }
 
-    onPillWheel: (wheel) => {
-        nowPlayingModule.changeVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
-        wheel.accepted = true
+    wheelScrollEnabled: true
+    wheelScrollWhenCollapsed: true
+    onWheelStep: (direction) => {
+        if (nowPlayingModule.playerCount <= 1) return
+        if (direction < 0) {
+            if (playerCarousel.currentIndex > 0)
+                playerCarousel.decrementCurrentIndex()
+        } else {
+            if (playerCarousel.currentIndex < playerCarousel.count - 1)
+                playerCarousel.incrementCurrentIndex()
+        }
     }
 
     // ── Helper: time formatter (seconds -> [[y:]d:]h:mm:ss) ───────
@@ -249,6 +257,7 @@ ExpandableModule {
         playPauseIcon = ""
         currentPosition = 0
         trackLength = 0
+        scrubbing = false
         _hasOptimisticPlaying = false
     }
 
@@ -408,13 +417,6 @@ ExpandableModule {
         }
     }
 
-    function changeVolume(delta) {
-        if (!currentPlayer || !currentPlayer.volumeSupported) return
-        var currentVol = currentPlayer.volume !== undefined ? currentPlayer.volume : 1.0
-        var newVol = Math.max(0.0, Math.min(1.0, currentVol + delta))
-        currentPlayer.volume = Math.round(newVol * 100) / 100
-    }
-
     // ── Instant Reactive D-Bus Signals ──────────────────────────
     // Detect player connect/disconnect immediately
     Connections {
@@ -498,6 +500,28 @@ ExpandableModule {
         }
     }
 
+
+    // ── Collapsed Pill Border Progress Indicator ──────────────────
+    pillContent: BorderProgressIndicator {
+        id: collapsedProgressBorder
+        anchors.fill: parent
+        active: nowPlayingModule.showProgressBorder
+        progress: nowPlayingModule.trackLength > 0
+            ? Math.max(0.0, Math.min(1.0, nowPlayingModule.currentPosition / nowPlayingModule.trackLength))
+            : 0.0
+        animateProgress: !nowPlayingModule.scrubbing && collapsedProgressBorder.visible
+        animationDuration: 350
+        animationEasing: Easing.Linear
+        colorKey: titleText
+        vividColor: true
+        coreOpacity: 1.0
+        glowOpacity: 0.38
+        trackOpacity: 0.22
+        topLeftRadius: nowPlayingModule.headerPill.pill.topLeftRadius
+        topRightRadius: nowPlayingModule.headerPill.pill.topRightRadius
+        bottomLeftRadius: nowPlayingModule.headerPill.pill.bottomLeftRadius
+        bottomRightRadius: nowPlayingModule.headerPill.pill.bottomRightRadius
+    }
 
     // ── Header Content (Icon + Track Title, always visible in headerPill) ──
     RowLayout {
@@ -597,12 +621,6 @@ ExpandableModule {
             hasHeader: true
 
                 headerContent: [
-                    WheelHandler {
-                        onWheel: function(event) {
-                            nowPlayingModule.changeVolume(event.angleDelta.y > 0 ? 0.05 : -0.05)
-                        }
-                    },
-
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 8
@@ -692,7 +710,7 @@ ExpandableModule {
                         anchors.fill: parent
                         model: nowPlayingModule.playersList
                         orientation: ListView.Horizontal
-                        interactive: nowPlayingModule.playerCount > 1
+                        interactive: false
                         boundsBehavior: Flickable.StopAtBounds
                         preferredHighlightBegin: 0
                         preferredHighlightEnd: width
@@ -862,7 +880,7 @@ ExpandableModule {
                     anchors.bottom: parent.bottom
                     z: 20
 
-                    // Middle Controls: Play/Pause + Clean Borderless Pill Seeker & Timestamps
+                    // Middle Controls: Play/Pause + Clean Pill Seeker & Timestamps
                     RowLayout {
                         id: middleControls
                         anchors.top: parent.top
@@ -917,9 +935,9 @@ ExpandableModule {
                         ColumnLayout {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
-                            spacing: 1
+                            spacing: 2
 
-                            // Seeker Track (borderless pill bar matching StyledSlider aesthetic)
+                            // Seeker Track (borderless pill bar with smooth hover height expansion)
                             Item {
                                 id: seekTrack
                                 Layout.fillWidth: true
@@ -931,30 +949,46 @@ ExpandableModule {
                                     }
                                     return 0.0
                                 }
+                                readonly property bool interactiveHovered: seekMouseArea.containsMouse && nowPlayingModule.canSeek
 
                                 Rectangle {
                                     id: seekGroove
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
-                                    height: (seekMouseArea.containsMouse || nowPlayingModule.scrubbing) ? 7 : 5
+                                    height: (seekTrack.interactiveHovered || nowPlayingModule.scrubbing) ? 10 : 8
                                     radius: height / 2
-                                    color: Qt.tint(Qt.rgba(Theme.paletteInk.r, Theme.paletteInk.g, Theme.paletteInk.b, 0.84), Qt.rgba(1, 1, 1, 0.34))
-                                    clip: true
+                                    antialiasing: true
+                                    color: (seekTrack.interactiveHovered || nowPlayingModule.scrubbing)
+                                        ? Qt.tint(Qt.rgba(Theme.paletteInk.r, Theme.paletteInk.g, Theme.paletteInk.b, 0.86), Qt.rgba(1, 1, 1, 0.42))
+                                        : Qt.tint(Qt.rgba(Theme.paletteInk.r, Theme.paletteInk.g, Theme.paletteInk.b, 0.84), Qt.rgba(1, 1, 1, 0.28))
 
                                     Behavior on height {
-                                        NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+                                        NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutBack }
+                                    }
+
+                                    Behavior on color {
+                                        ColorAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
                                     }
 
                                     Rectangle {
+                                        id: seekFill
                                         anchors.left: parent.left
-                                        anchors.top: parent.top
-                                        anchors.bottom: parent.bottom
+                                        anchors.verticalCenter: parent.verticalCenter
                                         width: parent.width * seekTrack.progressRatio
-                                        radius: parent.radius
+                                        height: Math.min(parent.height, width)
+                                        radius: height / 2
+                                        visible: width > 0
+                                        antialiasing: true
                                         color: {
-                                            var c = nowPlayingModule.scrubbing ? Qt.darker(Theme.palette("light").base, 1.4) : Theme.palette("light").base
+                                            var c = nowPlayingModule.scrubbing
+                                                ? Qt.darker(Theme.palette("light").base, 1.4)
+                                                : Theme.palette("light").base
                                             return Qt.rgba(c.r, c.g, c.b, 0.98)
+                                        }
+
+                                        Behavior on color {
+                                            ColorAnimation { duration: 160; easing.type: Easing.OutCubic }
                                         }
 
                                         Behavior on width {
@@ -1000,14 +1034,8 @@ ExpandableModule {
                                         }
                                     }
 
-                                    onWheel: function(wheel) {
-                                        if (!nowPlayingModule.currentPlayer || nowPlayingModule.trackLength <= 0) return
-                                        var delta = wheel.angleDelta.y > 0 ? 5 : -5
-                                        var newPos = Math.max(0.0, Math.min(nowPlayingModule.trackLength, nowPlayingModule.currentPosition + delta))
-                                        nowPlayingModule.currentPosition = newPos
-                                        if (nowPlayingModule.currentPlayer.canSeek || nowPlayingModule.currentPlayer.positionSupported) {
-                                            nowPlayingModule.currentPlayer.position = newPos
-                                        }
+                                    onCanceled: {
+                                        nowPlayingModule.scrubbing = false
                                     }
                                 }
                             }
@@ -1136,42 +1164,8 @@ ExpandableModule {
                                                 playerCarousel.currentIndex = dotDelegate.index
                                             }
                                         }
-                                        onWheel: function(wheel) {
-                                            if (nowPlayingModule.playerCount > 1) {
-                                                if (wheel.angleDelta.y > 0 || wheel.angleDelta.x > 0) {
-                                                    if (playerCarousel.currentIndex > 0)
-                                                        playerCarousel.decrementCurrentIndex()
-                                                } else {
-                                                    if (playerCarousel.currentIndex < playerCarousel.count - 1)
-                                                        playerCarousel.incrementCurrentIndex()
-                                                }
-                                            }
-                                        }
                                     }
                                 }
-                            }
-                        }
-                    }
-
-                    // Wheel over open artwork area: multi-player switches player; single player adjusts volume
-                    MouseArea {
-                        anchors.top: carouselIndicators.visible ? carouselIndicators.bottom : middleControls.bottom
-                        anchors.topMargin: 4
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        acceptedButtons: Qt.NoButton
-                        onWheel: function(wheel) {
-                            if (nowPlayingModule.playerCount > 1) {
-                                if (wheel.angleDelta.y > 0 || wheel.angleDelta.x > 0) {
-                                    if (playerCarousel.currentIndex > 0)
-                                        playerCarousel.decrementCurrentIndex()
-                                } else {
-                                    if (playerCarousel.currentIndex < playerCarousel.count - 1)
-                                        playerCarousel.incrementCurrentIndex()
-                                }
-                            } else {
-                                nowPlayingModule.changeVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
                             }
                         }
                     }

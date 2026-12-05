@@ -2,6 +2,7 @@ module elements
 BarSection 1.0 BarSection.qml
 BaseCard 1.0 BaseCard.qml
 BatteryBadge 1.0 BatteryBadge.qml
+BorderProgressIndicator 1.0 BorderProgressIndicator.qml
 ExpandableModule 1.0 ExpandableModule.qml
 HeaderButton 1.0 HeaderButton.qml
 HoverMarqueeText 1.0 HoverMarqueeText.qml

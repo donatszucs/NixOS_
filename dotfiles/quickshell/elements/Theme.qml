@@ -99,6 +99,49 @@ QtObject {
         )
     }
 
+    // Helper: deterministic name hash -> harmonized accent color (shared by BorderProgressIndicator & NotificationCenter)
+    function hashHue(name) {
+        var s = (name || "app").trim().toLowerCase()
+        var h = 2166136261
+        for (var i = 0; i < s.length; ++i) {
+            h ^= s.charCodeAt(i)
+            h = Math.imul(h, 16777619)
+        }
+        // Golden-ratio scatter mapped outside the critical-red zone (~332°..22°)
+        var frac = ((h >>> 0) * 0.61803398875) % 1.0
+        return 0.065 + frac * 0.855
+    }
+
+    function harmonizeHue(hue, vivid) {
+        var h = ((hue % 1.0) + 1.0) % 1.0
+        // Nudge pure red slightly aside so non-critical apps stay distinct from critical alerts
+        if (h > 0.935) h = 0.915
+        else if (h < 0.045) h = 0.058
+
+        var c = Qt.hsla(h, vivid ? 0.85 : 0.54, vivid ? 0.64 : 0.58, 1.0)
+        // Perceptual Rec.709 luminance normalization so yellow/green/cyan match blue/violet weight
+        var lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+        var targetLum = vivid ? 0.58 : 0.42
+        var scale = lum > 0.001 ? Math.pow(targetLum / lum, 0.78) : 1.0
+        var r = Math.max(0, Math.min(1, c.r * scale))
+        var g = Math.max(0, Math.min(1, c.g * scale))
+        var b = Math.max(0, Math.min(1, c.b * scale))
+
+        // Gently anchor toward theme.palettePaper so every hue shares the shell's palette tone
+        var p = theme.palettePaper
+        var mix = vivid ? 0.06 : 0.12
+        return Qt.rgba(
+            r * (1 - mix) + p.r * mix,
+            g * (1 - mix) + p.g * mix,
+            b * (1 - mix) + p.b * mix,
+            1.0
+        )
+    }
+
+    function hashedAccent(name, vivid) {
+        return theme.harmonizeHue(theme.hashHue(name), vivid)
+    }
+
     // Helper: level-aware battery icon glyph (shared by BatteryBadge & ConnectionsModule)
     function batteryIcon(pct, isCharging) {
         if (isCharging) return "󰂄"

@@ -19,6 +19,7 @@ ModuleButton {
     property real percent: 0
     property bool animatePercent: true
     property string pillText: ""
+    property int pillTextFontSize: Theme.fontSize - 1
     property string pillVariant: root.variant
     property var pillPal: Theme.palette(pillVariant)
     readonly property color _derivedPillFill: {
@@ -281,7 +282,7 @@ ModuleButton {
             text: root.pillText
             color: root.pillPal.text
             font.family: Theme.font
-            font.pixelSize: Theme.fontSize - 1
+            font.pixelSize: root.pillTextFontSize
             font.bold: true
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

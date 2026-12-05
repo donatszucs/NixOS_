@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Effects
-import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications as Notif
@@ -67,44 +66,6 @@ Item {
 
     width: implicitWidth
     height: implicitHeight
-
-    // ── Dynamic Per-App Color Derivation (deterministic name hash) ──
-    function appNameHashHue(name) {
-        var s = (name || "app").trim().toLowerCase()
-        var h = 2166136261
-        for (var i = 0; i < s.length; ++i) {
-            h ^= s.charCodeAt(i)
-            h = Math.imul(h, 16777619)
-        }
-        // Golden-ratio scatter mapped outside the critical-red zone (~332°..22°)
-        var frac = ((h >>> 0) * 0.61803398875) % 1.0
-        return 0.065 + frac * 0.855
-    }
-
-    function harmonizeAppHue(hue) {
-        var h = ((hue % 1.0) + 1.0) % 1.0
-        // Nudge pure red slightly aside so non-critical apps stay distinct from critical alerts
-        if (h > 0.935) h = 0.915
-        else if (h < 0.045) h = 0.058
-
-        var c = Qt.hsla(h, 0.54, 0.58, 1.0)
-        // Perceptual Rec.709 luminance normalization so yellow/green/cyan match blue/violet weight
-        var lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
-        var scale = lum > 0.001 ? Math.pow(0.42 / lum, 0.78) : 1.0
-        var r = Math.max(0, Math.min(1, c.r * scale))
-        var g = Math.max(0, Math.min(1, c.g * scale))
-        var b = Math.max(0, Math.min(1, c.b * scale))
-
-        // Gently anchor 12% toward Theme.palettePaper so every hue shares the shell's palette tone
-        var p = Theme.palettePaper
-        var mix = 0.12
-        return Qt.rgba(
-            r * (1 - mix) + p.r * mix,
-            g * (1 - mix) + p.g * mix,
-            b * (1 - mix) + p.b * mix,
-            1.0
-        )
-    }
 
     // IPC support for external toggle (e.g. hyprland keybinding)
     IpcHandler {
@@ -915,45 +876,22 @@ Item {
         }
 
         // Border Trace Timeout Indicator (0px layout height, smoothly unwinds clockwise)
-        Shape {
+        BorderProgressIndicator {
             id: notifTimerBorder
             anchors.fill: parent
             z: 5
-            preferredRendererType: Shape.CurveRenderer
-            antialiasing: true
-            smooth: true
 
-            property real progress: 1.0
-            property real pulseBoost: 0.0
+            progress: 1.0
+            unwind: true
+            active: toastRow.isToastActive && toastRow.toastDuration > 0 && progress > 0.002
+            radius: toastRow.radius
+            accentColor: toastRow.group ? toastRow.group.appAccent : Theme.palettePaper
+
             property int lastSyncedRev: 0
-
-            opacity: (toastRow.isToastActive && toastRow.toastDuration > 0 && progress > 0.002) ? 1.0 : 0.0
-            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            visible: opacity > 0 && width > 6 && height > 6
-
-            readonly property real pad: 1.0
-            readonly property real x1: pad
-            readonly property real y1: pad
-            readonly property real x2: Math.max(x1, width - pad)
-            readonly property real y2: Math.max(y1, height - pad)
-            readonly property real cx: (x1 + x2) / 2
-            readonly property real r: Math.max(0, Math.min(toastRow.radius - pad, (x2 - x1) / 2, (y2 - y1) / 2))
-            readonly property real trimStart: Math.max(0, Math.min(1, 1.0 - progress))
-
-            readonly property color accentColor: toastRow.group ? toastRow.group.appAccent : Theme.palettePaper
-            readonly property color trackColor: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.13)
-            readonly property color glowColor: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.22 + 0.24 * pulseBoost)
-            readonly property color coreColor: Qt.rgba(
-                accentColor.r + (1.0 - accentColor.r) * 0.35 * pulseBoost,
-                accentColor.g + (1.0 - accentColor.g) * 0.35 * pulseBoost,
-                accentColor.b + (1.0 - accentColor.b) * 0.35 * pulseBoost,
-                0.85 + 0.15 * pulseBoost
-            )
 
             function syncTimerAnimation() {
                 timerSeqAnim.stop()
-                pulseAnim.stop()
-                pulseBoost = 0.0
+                resetPulse()
 
                 var state = SharedState.getActiveToast(toastRow.notif)
                 if (SharedState.vramSavingMode || !state || state.duration <= 0 || state.expireAt <= 0) {
@@ -983,7 +921,7 @@ Item {
                     drainAnim.to = 0.0
                     drainAnim.duration = Math.max(1, Math.round(remaining - 180))
                     timerSeqAnim.restart()
-                    pulseAnim.restart()
+                    pulse()
                 } else {
                     refillAnim.from = targetProgress
                     refillAnim.to = targetProgress
@@ -993,7 +931,7 @@ Item {
                     drainAnim.to = 0.0
                     drainAnim.duration = Math.max(1, Math.round(remaining))
                     timerSeqAnim.restart()
-                    if (isUpdate) pulseAnim.restart()
+                    if (isUpdate) pulse()
                 }
             }
 
@@ -1027,73 +965,6 @@ Item {
                     property: "progress"
                     easing.type: Easing.Linear
                 }
-            }
-
-            NumberAnimation {
-                id: pulseAnim
-                target: notifTimerBorder
-                property: "pulseBoost"
-                from: 1.0
-                to: 0.0
-                duration: 320
-                easing.type: Easing.OutCubic
-            }
-
-            // Layer 1: Subtle full-perimeter track
-            ShapePath {
-                fillColor: "transparent"
-                strokeWidth: 1.5
-                strokeColor: notifTimerBorder.trackColor
-                startX: notifTimerBorder.cx; startY: notifTimerBorder.y1
-                PathLine { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y1 }
-                PathArc  { x: notifTimerBorder.x2; y: notifTimerBorder.y1 + notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.x2; y: notifTimerBorder.y2 - notifTimerBorder.r }
-                PathArc  { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y2; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y2 }
-                PathArc  { x: notifTimerBorder.x1; y: notifTimerBorder.y2 - notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.x1; y: notifTimerBorder.y1 + notifTimerBorder.r }
-                PathArc  { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y1; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.cx; y: notifTimerBorder.y1 }
-            }
-
-            // Layer 2: Soft inward glow under-stroke
-            ShapePath {
-                fillColor: "transparent"
-                strokeWidth: 5.0
-                capStyle: ShapePath.RoundCap
-                strokeColor: notifTimerBorder.glowColor
-                trim.start: notifTimerBorder.trimStart
-                trim.end: 1.0
-                startX: notifTimerBorder.cx; startY: notifTimerBorder.y1
-                PathLine { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y1 }
-                PathArc  { x: notifTimerBorder.x2; y: notifTimerBorder.y1 + notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.x2; y: notifTimerBorder.y2 - notifTimerBorder.r }
-                PathArc  { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y2; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y2 }
-                PathArc  { x: notifTimerBorder.x1; y: notifTimerBorder.y2 - notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.x1; y: notifTimerBorder.y1 + notifTimerBorder.r }
-                PathArc  { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y1; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.cx; y: notifTimerBorder.y1 }
-            }
-
-            // Layer 3: Crisp core stroke
-            ShapePath {
-                fillColor: "transparent"
-                strokeWidth: 2.0
-                capStyle: ShapePath.RoundCap
-                strokeColor: notifTimerBorder.coreColor
-                trim.start: notifTimerBorder.trimStart
-                trim.end: 1.0
-                startX: notifTimerBorder.cx; startY: notifTimerBorder.y1
-                PathLine { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y1 }
-                PathArc  { x: notifTimerBorder.x2; y: notifTimerBorder.y1 + notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.x2; y: notifTimerBorder.y2 - notifTimerBorder.r }
-                PathArc  { x: notifTimerBorder.x2 - notifTimerBorder.r; y: notifTimerBorder.y2; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y2 }
-                PathArc  { x: notifTimerBorder.x1; y: notifTimerBorder.y2 - notifTimerBorder.r; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.x1; y: notifTimerBorder.y1 + notifTimerBorder.r }
-                PathArc  { x: notifTimerBorder.x1 + notifTimerBorder.r; y: notifTimerBorder.y1; radiusX: notifTimerBorder.r; radiusY: notifTimerBorder.r }
-                PathLine { x: notifTimerBorder.cx; y: notifTimerBorder.y1 }
             }
         }
     }
@@ -1188,7 +1059,7 @@ Item {
             if (icon.indexOf("/") !== -1 || icon.startsWith("file:")) return icon
             return "image://icon/" + icon
         }
-        readonly property color appAccent: notifCenter.harmonizeAppHue(notifCenter.appNameHashHue(grp.appName))
+        readonly property color appAccent: Theme.hashedAccent(grp.appName)
 
         // ── Group Card (BaseCard enveloping app header + notifications) ──
         BaseCard {

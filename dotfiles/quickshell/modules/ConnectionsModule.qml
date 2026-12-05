@@ -176,12 +176,9 @@ ExpandableModule {
     leftCornerStyle: "side"
     rightCornerStyle: "side"
 
-    onPillWheel: (wheel) => {
-        if (wheel.angleDelta.y > 0) {
-            connectionsModule.currentPage = 1
-        } else if (wheel.angleDelta.y < 0) {
-            connectionsModule.currentPage = 0
-        }
+    wheelScrollEnabled: true
+    onWheelStep: (direction) => {
+        connectionsModule.currentPage = 1 - connectionsModule.currentPage
     }
 
     // Collapsed content inside the base pill
@@ -235,14 +232,6 @@ ExpandableModule {
     }
 
     dropdownContent: [
-        WheelHandler {
-            onWheel: (wheel) => {
-                if (wheel.angleDelta.y !== 0) {
-                    connectionsModule.currentPage = 1 - connectionsModule.currentPage
-                }
-            }
-        },
-
         // ── Page Switcher Pill ──────────────────────────────────────
         Rectangle {
             id: pageSwitcher
