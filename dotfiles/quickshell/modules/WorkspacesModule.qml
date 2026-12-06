@@ -14,7 +14,6 @@ ModuleButton {
     id: root
     property string screenName: ""
     property string displayMode: "all"
-    property bool expanded: false
 
     signal requestContextMenu(var windowData, var globalPos)
     signal requestPreview(var windowData, var globalPos)
@@ -22,10 +21,14 @@ ModuleButton {
 
     // ── Shadow configuration ─────────────────────────────────────────
     property bool shadowEnabled: true
-    property color shadowColor: Qt.rgba(0, 0, 0, 0.7)
     property real shadowBlur: 1.0
     property real shadowVerticalOffset: 3
     property real shadowHorizontalOffset: 0
+    property real contactShadowOpacity: 0.5
+    property real contactShadowBlur: 4
+    property real contactShadowSpread: 0.5
+    property real contactShadowVerticalOffset: 1
+    property real contactShadowHorizontalOffset: 0
 
     clip: false
 
@@ -313,10 +316,14 @@ ModuleButton {
         clip: false
 
         shadowEnabled: root.shadowEnabled
-        shadowColor: root.shadowColor
         shadowBlur: root.shadowBlur
         shadowVerticalOffset: root.shadowVerticalOffset
         shadowHorizontalOffset: root.shadowHorizontalOffset
+        contactShadowOpacity: root.contactShadowOpacity
+        contactShadowBlur: root.contactShadowBlur
+        contactShadowSpread: root.contactShadowSpread
+        contactShadowVerticalOffset: root.contactShadowVerticalOffset
+        contactShadowHorizontalOffset: root.contactShadowHorizontalOffset
 
         topLeftRadius: isSpecial ? Theme.moduleEdgeRadius : (index === 0 ? Theme.moduleEdgeRadius : 5)
         bottomLeftRadius: isSpecial ? Theme.moduleEdgeRadius : (index === 0 ? Theme.moduleEdgeRadius : 5)

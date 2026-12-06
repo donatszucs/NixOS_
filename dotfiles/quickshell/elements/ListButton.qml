@@ -1,7 +1,6 @@
 // Reusable smoked-glass list button with unified GPU Shape (icon bay + concave fillets + uniform border)
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
 import QtQuick.Shapes
 
 Item {
@@ -58,6 +57,11 @@ Item {
     property real   shadowBlur: 0.8
     property real   shadowVerticalOffset: 2
     property real   shadowHorizontalOffset: 0
+    property real   contactShadowOpacity: 0.5
+    property real   contactShadowBlur: 4
+    property real   contactShadowSpread: 0.5
+    property real   contactShadowVerticalOffset: 1
+    property real   contactShadowHorizontalOffset: 0
 
     readonly property bool  hovered: rootHover.hovered
     readonly property bool  pressed: externalPressed || (root.clickable && rootMouse.pressed && rootMouse.containsMouse)
@@ -122,78 +126,24 @@ Item {
     }
     Behavior on _frameColor { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
-    // Soft outer-only analytic drop shadow (interior masked out so translucent glass stays bright)
-    Loader {
+    // Soft outer-only analytic drop shadow + optional tight contact layer (interior masked out so translucent glass stays bright)
+    OuterShadow {
         id: shadowLoader
-        active: root.shadowEnabled
-        visible: active && root.width > 1 && root.height > 1
         z: -1
-
-        readonly property real blurPx: Math.max(4, root.shadowBlur * 10)
-        readonly property real pad: Math.ceil(
-            blurPx + Math.max(Math.abs(root.shadowHorizontalOffset), Math.abs(root.shadowVerticalOffset)) + 4
-        )
-
-        x: -pad
-        y: -pad
-        width: root.width + pad * 2
-        height: root.height + pad * 2
-
-        sourceComponent: Item {
-            Item {
-                id: shadowSource
-                anchors.fill: parent
-                visible: false
-                layer.enabled: shadowLoader.visible
-                layer.smooth: true
-
-                RectangularShadow {
-                    x: shadowLoader.pad
-                    y: shadowLoader.pad
-                    width: root.width
-                    height: root.height
-                    offset.x: root.shadowHorizontalOffset
-                    offset.y: root.shadowVerticalOffset
-                    topLeftRadius: btnShape.rTL
-                    topRightRadius: btnShape.rTR
-                    bottomLeftRadius: btnShape.rBL
-                    bottomRightRadius: btnShape.rBR
-                    blur: shadowLoader.blurPx
-                    spread: 0
-                    color: root.shadowColor
-                }
-            }
-
-            Item {
-                id: shadowCutoutMask
-                anchors.fill: parent
-                visible: false
-                layer.enabled: shadowLoader.visible
-                layer.smooth: true
-
-                Rectangle {
-                    x: shadowLoader.pad
-                    y: shadowLoader.pad
-                    width: root.width
-                    height: root.height
-                    topLeftRadius: btnShape.rTL
-                    topRightRadius: btnShape.rTR
-                    bottomLeftRadius: btnShape.rBL
-                    bottomRightRadius: btnShape.rBR
-                    color: "white"
-                    antialiasing: true
-                }
-            }
-
-            MultiEffect {
-                anchors.fill: parent
-                source: shadowSource
-                autoPaddingEnabled: false
-                maskEnabled: true
-                maskSource: shadowCutoutMask
-                maskInverted: true
-            }
-        }
+        shadowEnabled: root.shadowEnabled
+        shadowColor: root.shadowColor
+        shadowBlur: root.shadowBlur
+        shadowVerticalOffset: root.shadowVerticalOffset
+        shadowHorizontalOffset: root.shadowHorizontalOffset
+        contactShadowOpacity: root.contactShadowOpacity
+        contactShadowBlur: root.contactShadowBlur
+        contactShadowSpread: root.contactShadowSpread
+        contactShadowVerticalOffset: root.contactShadowVerticalOffset
+        contactShadowHorizontalOffset: root.contactShadowHorizontalOffset
+        topLeftRadius: btnShape.rTL
+        topRightRadius: btnShape.rTR
+        bottomLeftRadius: btnShape.rBL
+        bottomRightRadius: btnShape.rBR
     }
 
     // ── Unified GPU Shape: Smoked-Glass Cavity + Seamless Frame (2x supersampled for smooth AA during scaling) ──

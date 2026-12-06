@@ -140,83 +140,21 @@ ModuleButton {
 
         // Tight outer-only contact shadow so the shadow starts darker right at the pill edge
         // without increasing the overall shadow footprint or darkening the translucent pill fill.
-        Loader {
-            id: contactShadowLoader
-            active: root.shadowEnabled && root.contactShadowOpacity > 0 && root.pillColorOpacity > 0.001 && root.pillPal.base.a > 0.001
-            visible: active && pillBg.width > 1 && pillBg.height > 1
+        OuterShadow {
+            id: contactShadow
             z: -2
-
-            readonly property real rTL: Math.max(0, Math.min(pillBg.topLeftRadius, pillBg.height / 2, pillBg.width / 2))
-            readonly property real rTR: Math.max(0, Math.min(pillBg.topRightRadius, pillBg.height / 2, pillBg.width / 2))
-            readonly property real rBL: Math.max(0, Math.min(pillBg.bottomLeftRadius, pillBg.height / 2, pillBg.width / 2))
-            readonly property real rBR: Math.max(0, Math.min(pillBg.bottomRightRadius, pillBg.height / 2, pillBg.width / 2))
-            readonly property real pad: Math.ceil(
-                root.contactShadowBlur
-                + Math.abs(root.contactShadowSpread)
-                + Math.max(Math.abs(root.contactShadowHorizontalOffset), Math.abs(root.contactShadowVerticalOffset))
-                + 4
-            )
-
-            x: -pad
-            y: -pad
-            width: pillBg.width + pad * 2
-            height: pillBg.height + pad * 2
-
-            sourceComponent: Item {
-                Item {
-                    id: contactShadowSource
-                    anchors.fill: parent
-                    visible: false
-                    layer.enabled: contactShadowLoader.visible
-                    layer.smooth: true
-
-                    RectangularShadow {
-                        x: contactShadowLoader.pad
-                        y: contactShadowLoader.pad
-                        width: pillBg.width
-                        height: pillBg.height
-                        offset.x: root.contactShadowHorizontalOffset
-                        offset.y: root.contactShadowVerticalOffset
-                        topLeftRadius: contactShadowLoader.rTL
-                        topRightRadius: contactShadowLoader.rTR
-                        bottomLeftRadius: contactShadowLoader.rBL
-                        bottomRightRadius: contactShadowLoader.rBR
-                        blur: root.contactShadowBlur
-                        spread: root.contactShadowSpread
-                        color: Qt.rgba(root.shadowColor.r, root.shadowColor.g, root.shadowColor.b, root.shadowColor.a * root.contactShadowOpacity)
-                    }
-                }
-
-                Item {
-                    id: contactShadowCutout
-                    anchors.fill: parent
-                    visible: false
-                    layer.enabled: contactShadowLoader.visible
-                    layer.smooth: true
-
-                    Rectangle {
-                        x: contactShadowLoader.pad
-                        y: contactShadowLoader.pad
-                        width: pillBg.width
-                        height: pillBg.height
-                        topLeftRadius: contactShadowLoader.rTL
-                        topRightRadius: contactShadowLoader.rTR
-                        bottomLeftRadius: contactShadowLoader.rBL
-                        bottomRightRadius: contactShadowLoader.rBR
-                        color: "white"
-                        antialiasing: true
-                    }
-                }
-
-                MultiEffect {
-                    anchors.fill: parent
-                    source: contactShadowSource
-                    autoPaddingEnabled: false
-                    maskEnabled: true
-                    maskSource: contactShadowCutout
-                    maskInverted: true
-                }
-            }
+            shadowEnabled: root.shadowEnabled && root.pillColorOpacity > 0.001 && root.pillPal.base.a > 0.001
+            ambientEnabled: false
+            shadowColor: root.shadowColor
+            contactShadowOpacity: root.contactShadowOpacity
+            contactShadowBlur: root.contactShadowBlur
+            contactShadowSpread: root.contactShadowSpread
+            contactShadowVerticalOffset: root.contactShadowVerticalOffset
+            contactShadowHorizontalOffset: root.contactShadowHorizontalOffset
+            topLeftRadius: pillBg.topLeftRadius
+            topRightRadius: pillBg.topRightRadius
+            bottomLeftRadius: pillBg.bottomLeftRadius
+            bottomRightRadius: pillBg.bottomRightRadius
         }
 
         Rectangle {
