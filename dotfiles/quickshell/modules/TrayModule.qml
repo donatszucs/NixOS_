@@ -88,8 +88,7 @@ ExpandableModule {
             Repeater {
                 model: SystemTray.items
 
-                delegate: ModuleButton {
-                    variant: "neutral"
+                delegate: HeaderButton {
                     id: trayItemDelegate
                     required property var modelData
                     property bool menuOpen: false
@@ -104,15 +103,13 @@ ExpandableModule {
 
                     implicitWidth: Theme.moduleHeight * 0.7
                     implicitHeight: Theme.moduleHeight * 0.7
-                    radius: implicitHeight / 2
-                    border.width: 2
 
                     Image {
                         anchors.centerIn: parent
-                        // Quickshell doesn't support the "iconName?path=..." format
-                        // that some apps (e.g. Spotify) use. Detect it and build
-                        // a direct file:// URL; fall back to the native value otherwise
-                        // so Quickshell's image provider still resolves XDG icon names.
+                        opacity: !trayItemDelegate.enabled ? trayItemDelegate.disabledOpacity : (trayItemDelegate.pressed ? trayItemDelegate.pressedOpacity : (trayItemDelegate.hovered ? trayItemDelegate.hoverOpacity : trayItemDelegate.normalOpacity))
+                        scale: trayItemDelegate.pressed ? 0.90 : (trayItemDelegate.hovered ? 1.2 : 1.0)
+                        Behavior on opacity { NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic } }
+                        Behavior on scale { NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic } }
                         source: {
                             var s = String(modelData.icon)
                             var idx = s.indexOf("?path=")
@@ -123,10 +120,10 @@ ExpandableModule {
                             }
                             return modelData.icon
                         }
-                        width: Theme.moduleHeight - 20
-                        height: Theme.moduleHeight - 20
-                        sourceSize.width: 20
-                        sourceSize.height: 20
+                        width: Theme.moduleHeight - 18
+                        height: Theme.moduleHeight - 18
+                        sourceSize.width: 25
+                        sourceSize.height: 25
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                     }
@@ -157,9 +154,17 @@ ExpandableModule {
                     }
 
                     // 2. Trigger the anchor to open
+                    hovered: trayMouse.containsMouse
+
                     MouseArea {
+                        id: trayMouse
                         anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onPressed: trayItemDelegate.pressed = true
+                        onReleased: trayItemDelegate.pressed = false
+                        onCanceled: trayItemDelegate.pressed = false
                         
                         onClicked: (mouse) => {
                             if (mouse.button === Qt.RightButton) {

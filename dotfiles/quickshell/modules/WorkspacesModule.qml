@@ -22,7 +22,7 @@ ModuleButton {
 
     // ── Shadow configuration ─────────────────────────────────────────
     property bool shadowEnabled: true
-    property color shadowColor: Qt.rgba(0, 0, 0, 0.90)
+    property color shadowColor: Qt.rgba(0, 0, 0, 0.7)
     property real shadowBlur: 1.0
     property real shadowVerticalOffset: 3
     property real shadowHorizontalOffset: 0

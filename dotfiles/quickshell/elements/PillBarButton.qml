@@ -25,7 +25,7 @@ ModuleButton {
     property var pillPal: Theme.palette(pillVariant)
     readonly property color _derivedPillFill: {
         if (pillPal.base.a <= 0.001) return Qt.rgba(0, 0, 0, 0)
-        if (pillVariant === "dark")  return Qt.darker(Theme.palettePaper, 2.3)
+        if (pillVariant === "dark")  return Qt.darker(Theme.palettePaper, 2.0)
         if (pillPal.base.a < 0.95)   return Qt.rgba(0.5, 0.5, 0.5, 0.5)
         if (pillVariant === "red")   return Qt.rgba(1, 1, 1, 0.2)
         return Qt.darker(pillPal.base, 1.4)
@@ -55,11 +55,16 @@ ModuleButton {
     property real shadowBlur: 1.0
     property real shadowVerticalOffset: 3
     property real shadowHorizontalOffset: 0
+    property real contactShadowOpacity: 0.2
+    property real contactShadowBlur: 4
+    property real contactShadowSpread: 0.5
+    property real contactShadowVerticalOffset: 1
+    property real contactShadowHorizontalOffset: 0
 
     property real gradientOpacityBorder: root.expanded ? 0.0 : 1.0
-    property real gradientOpacityTop: 0.7
-    property real gradientOpacityMid: 0.6
-    property real gradientOpacityBottom: 0.8
+    property real gradientOpacityTop: pillVariant === "neutral" ? 0.9 : 0.78
+    property real gradientOpacityMid: pillVariant === "neutral" ? 0.85 : 0.68
+    property real gradientOpacityBottom: pillVariant === "neutral" ? 0.95 : 0.85
 
     property color gradientTop : root._derivedPillFill
     property color gradientMid : root._derivedPillFill
@@ -131,6 +136,87 @@ ModuleButton {
 
         Behavior on scale {
             NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic }
+        }
+
+        // Tight outer-only contact shadow so the shadow starts darker right at the pill edge
+        // without increasing the overall shadow footprint or darkening the translucent pill fill.
+        Loader {
+            id: contactShadowLoader
+            active: root.shadowEnabled && root.contactShadowOpacity > 0 && root.pillColorOpacity > 0.001 && root.pillPal.base.a > 0.001
+            visible: active && pillBg.width > 1 && pillBg.height > 1
+            z: -2
+
+            readonly property real rTL: Math.max(0, Math.min(pillBg.topLeftRadius, pillBg.height / 2, pillBg.width / 2))
+            readonly property real rTR: Math.max(0, Math.min(pillBg.topRightRadius, pillBg.height / 2, pillBg.width / 2))
+            readonly property real rBL: Math.max(0, Math.min(pillBg.bottomLeftRadius, pillBg.height / 2, pillBg.width / 2))
+            readonly property real rBR: Math.max(0, Math.min(pillBg.bottomRightRadius, pillBg.height / 2, pillBg.width / 2))
+            readonly property real pad: Math.ceil(
+                root.contactShadowBlur
+                + Math.abs(root.contactShadowSpread)
+                + Math.max(Math.abs(root.contactShadowHorizontalOffset), Math.abs(root.contactShadowVerticalOffset))
+                + 4
+            )
+
+            x: -pad
+            y: -pad
+            width: pillBg.width + pad * 2
+            height: pillBg.height + pad * 2
+
+            sourceComponent: Item {
+                Item {
+                    id: contactShadowSource
+                    anchors.fill: parent
+                    visible: false
+                    layer.enabled: contactShadowLoader.visible
+                    layer.smooth: true
+
+                    RectangularShadow {
+                        x: contactShadowLoader.pad
+                        y: contactShadowLoader.pad
+                        width: pillBg.width
+                        height: pillBg.height
+                        offset.x: root.contactShadowHorizontalOffset
+                        offset.y: root.contactShadowVerticalOffset
+                        topLeftRadius: contactShadowLoader.rTL
+                        topRightRadius: contactShadowLoader.rTR
+                        bottomLeftRadius: contactShadowLoader.rBL
+                        bottomRightRadius: contactShadowLoader.rBR
+                        blur: root.contactShadowBlur
+                        spread: root.contactShadowSpread
+                        color: Qt.rgba(root.shadowColor.r, root.shadowColor.g, root.shadowColor.b, root.shadowColor.a * root.contactShadowOpacity)
+                    }
+                }
+
+                Item {
+                    id: contactShadowCutout
+                    anchors.fill: parent
+                    visible: false
+                    layer.enabled: contactShadowLoader.visible
+                    layer.smooth: true
+
+                    Rectangle {
+                        x: contactShadowLoader.pad
+                        y: contactShadowLoader.pad
+                        width: pillBg.width
+                        height: pillBg.height
+                        topLeftRadius: contactShadowLoader.rTL
+                        topRightRadius: contactShadowLoader.rTR
+                        bottomLeftRadius: contactShadowLoader.rBL
+                        bottomRightRadius: contactShadowLoader.rBR
+                        color: "white"
+                        antialiasing: true
+                    }
+                }
+
+                MultiEffect {
+                    anchors.fill: parent
+                    source: contactShadowSource
+                    autoPaddingEnabled: false
+                    maskEnabled: true
+                    maskSource: contactShadowCutout
+                    maskInverted: true
+                }
+            }
         }
 
         Rectangle {
@@ -241,9 +327,28 @@ ModuleButton {
                 bottomLeftRadius: pillBg.bottomLeftRadius
                 bottomRightRadius: pillBg.bottomRightRadius
 
-                color: root.effectiveFillColor
+                color: "transparent"
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop {
+                        position: 0.0
+                        color: Qt.rgba(root.effectiveFillColor.r, root.effectiveFillColor.g, root.effectiveFillColor.b, root.effectiveFillColor.a * root.pillColorOpacity * root.gradientOpacityTop)
+                    }
+                    GradientStop {
+                        position: 0.2
+                        color: Qt.rgba(root.effectiveFillColor.r, root.effectiveFillColor.g, root.effectiveFillColor.b, root.effectiveFillColor.a * root.pillColorOpacity * root.gradientOpacityMid)
+                    }
+                    GradientStop {
+                        position: 1.0
+                        color: Qt.rgba(root.effectiveFillColor.r, root.effectiveFillColor.g, root.effectiveFillColor.b, root.effectiveFillColor.a * root.pillColorOpacity * root.gradientOpacityBottom)
+                        Behavior on color {
+                            ColorAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
+                        }
+                    }
+                }
             }
         }
+
 
         // Overlay border so it displays evenly over both track and fill colors
         Rectangle {
