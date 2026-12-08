@@ -198,6 +198,7 @@ Item {
                 }
 
                 color: showCenterChrome ? defaultColor : "transparent"
+                clip: showCenterChrome
                 shadowEnabled: false
 
                 opacity: notifCenter.isCardOpen ? 1.0 : 0.0
@@ -346,26 +347,18 @@ Item {
                 ]
 
                 Item {
-                    anchors.top: card.headerBar.bottom
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    height: notifCenter.showAllNotifications ? 10 : 0
-                    visible: height > 0
-                    z: 10
-                    MouseArea {
-                        anchors.fill: parent
-                    }
-                }
-
-                Item {
                     id: contentMask
                     anchors.fill: mainContentArea
                     visible: false
-                    layer.enabled: true
+                    layer.enabled: card.showCenterChrome
+                    layer.smooth: true
                     Rectangle {
                         anchors.fill: parent
+                        anchors.leftMargin: card.frameWidth
+                        anchors.rightMargin: card.frameWidth
+                        anchors.bottomMargin: card.frameWidth
                         color: "black"
-                        radius: Theme.moduleEdgeRadius - 5
+                        radius: Math.max(0, card.radius - card.frameWidth)
                     }
                 }
 
@@ -374,12 +367,11 @@ Item {
                     id: mainContentArea
                     anchors.top: card.headerBar.bottom
                     anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: notifCenter.cardWidth - 20
-                    anchors.bottomMargin: card.showCenterChrome ? 10 : 0
-                    anchors.topMargin: card.showCenterChrome ? 10 : 0
+                    anchors.left: parent.left
+                    anchors.right: parent.right
 
-                    layer.enabled: true
+                    layer.enabled: card.showCenterChrome
+                    layer.smooth: true
                     layer.effect: MultiEffect {
                         maskEnabled: card.showCenterChrome
                         maskSource: contentMask
@@ -427,12 +419,13 @@ Item {
                         anchors.fill: parent
                         clip: false
                         contentWidth: width
-                        contentHeight: notifCenter.listHeight
+                        contentHeight: notifCenter.listHeight + (card.showCenterChrome ? 20 : 0)
                         boundsBehavior: Flickable.StopAtBounds
                         interactive: notifCenter.showAllNotifications
 
                         Column {
                             id: notifColumn
+                            y: card.showCenterChrome ? 10 : 0
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: notifCenter.cardWidth - 20
                             spacing: 0
@@ -1049,7 +1042,7 @@ Item {
         // body plus this group's own scaled gap (see notifCenter.itemGap)
         height: bodyHeight + notifCenter.itemGap * groupFraction
         visible: height > 0
-        clip: true
+        clip: false
 
         readonly property string iconSource: {
             var n = grp.newest
