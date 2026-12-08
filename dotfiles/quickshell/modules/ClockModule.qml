@@ -598,10 +598,10 @@ ExpandableModule {
                         readonly property color eventColor: (modelData && modelData.calendar_color) ? modelData.calendar_color : Theme.statusBlue
 
                         Layout.fillWidth: true
-                        implicitHeight: eventItemRow.implicitHeight + 15
+                        implicitHeight: eventItemRow.implicitHeight + 20
                         radius: Theme.cardItemRadius
                         color: Qt.rgba(1, 1, 1, 0.06)
-                        border.width: 1
+                        border.width: 2
                         border.color: eventItemHover.hovered ? Qt.rgba(eventColor.r, eventColor.g, eventColor.b, 0.4) : Theme.divider
 
                         HoverHandler { id: eventItemHover }
@@ -612,7 +612,7 @@ ExpandableModule {
                                 left: parent.left
                                 right: parent.right
                                 top: parent.top
-                                margins: 6
+                                margins: 10
                             }
                             spacing: 8
 

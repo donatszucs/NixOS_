@@ -7,7 +7,7 @@ Rectangle {
 
     // ── Border & Background Options ───────────────────────────────────
     property bool hasBorder: false
-    property int borderWidth: hasBorder ? 1 : 0
+    property int borderWidth: hasBorder ? 2 : 0
     property real buttonRadius: hasBorder ? Theme.cardButtonRadius : 0
 
     property color normalBorderColor: Qt.rgba(Theme.palettePaper.r, Theme.palettePaper.g, Theme.palettePaper.b, 0.35)
