@@ -477,7 +477,13 @@ Item {
 
     function getToastTimeout(n) {
         if (!n || n.urgency === Notif.NotificationUrgency.Critical) return 0
-        return n.expireTimeout > 0 ? Math.round(n.expireTimeout * 1000) : 5000
+        // Quickshell currently passes D-Bus expire_timeout through as raw ms
+        // despite its docs claiming seconds; treat small values (< 100) as seconds
+        // in case a future release switches units.
+        if (n.expireTimeout > 0) {
+            return Math.round(n.expireTimeout < 100 ? n.expireTimeout * 1000 : n.expireTimeout)
+        }
+        return 5000
     }
 
     function getActiveToast(n) {

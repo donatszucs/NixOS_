@@ -13,7 +13,7 @@ Item {
 
     property color accent: pal.base
     property int   frameWidth: 2
-    readonly property color defaultColor: glassColor(0.12, 0.32)
+    readonly property color defaultColor: glassColor(0.05, 0.52)
     property color color: defaultColor
     property real  radius: Theme.cardRadius
     clip: true
@@ -45,9 +45,7 @@ Item {
     property bool hasHeader: headerTitle !== "" || headerIcon !== ""
     property real headerHeight: Theme.cardHeaderHeight
     property real headerInverseRadius: radius
-    property color headerColor: accent.a <= 0.001
-        ? Qt.rgba(0, 0, 0, 0)
-        : Qt.rgba(accent.r, accent.g, accent.b, variant === "dark" ? 0.55 : 0.30)
+    property color headerColor: glassColor(variant === "dark" ? 0.30 : 0.26, 0.42)
     property real frameBottomOpacity: 0.25
     property string headerTitle: ""
     property string headerIcon: ""

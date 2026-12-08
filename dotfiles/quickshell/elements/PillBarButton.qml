@@ -66,9 +66,9 @@ ModuleButton {
     property real gradientOpacityMid: pillVariant === "neutral" ? 0.85 : 0.68
     property real gradientOpacityBottom: pillVariant === "neutral" ? 0.95 : 0.85
 
-    property color gradientTop : root._derivedPillFill
-    property color gradientMid : root._derivedPillFill
-    property color gradientBottom : root._derivedPillFill
+    property color gradientTop : Qt.darker(root._derivedPillFill, 1.3)
+    property color gradientMid : Qt.darker(root._derivedPillFill, 1.3)
+    property color gradientBottom : Qt.darker(root._derivedPillFill, 1.3)
 
     property string bgImageSource: ""
     property real bgImageOpacity: 0.35
