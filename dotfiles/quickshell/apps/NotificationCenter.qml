@@ -31,6 +31,18 @@ Item {
         return maxF
     }
     readonly property real listHeight: Math.max(0, notifColumn.implicitHeight - itemGap * maxGroupFraction)
+    readonly property real targetListHeight: {
+        var sum = 0
+        var hasVisible = false
+        for (var i = 0; i < groupRepeater.count; ++i) {
+            var g = groupRepeater.itemAt(i)
+            if (g && g.targetHeight > 0) {
+                sum += g.targetHeight
+                hasVisible = true
+            }
+        }
+        return hasVisible ? Math.max(0, sum - itemGap) : 0
+    }
 
     property bool inlineReplyInputFocused: false
     property bool isManuallyOpen: false
@@ -49,9 +61,29 @@ Item {
     }
 
     // Hover management
-    readonly property bool isHovered: (cornerHoverHandler && cornerHoverHandler.hovered) || (containerRect && containerRect.isHovered === true)
+    readonly property bool rawHovered: (cornerHoverHandler && cornerHoverHandler.hovered) || (containerRect && containerRect.isHovered === true)
+    property bool isHovered: false
     readonly property bool showAllNotifications: isHovered || isManuallyOpen || inlineReplyInputFocused
     readonly property bool isCardOpen: showAllNotifications || hasActiveToasts
+
+    Timer {
+        id: _hoverGraceTimer
+        interval: 120
+        onTriggered: {
+            if (!notifCenter.rawHovered) {
+                notifCenter.isHovered = false
+            }
+        }
+    }
+
+    onRawHoveredChanged: {
+        if (rawHovered) {
+            _hoverGraceTimer.stop()
+            isHovered = true
+        } else if (isHovered) {
+            _hoverGraceTimer.restart()
+        }
+    }
 
     onIsCardOpenChanged: {
         if (!isCardOpen) {
@@ -141,20 +173,18 @@ Item {
             clip: true
             topLeftRadius: Theme.moduleEdgeRadius + 10
 
-            // The container has no height animation of its own: it simply follows
-            // its content (toast heights) plus this chrome (paddings + header),
-            // which are the only things animating. One animation source keeps
-            // opening, closing and group expansion in a single smooth motion.
-            property real chromeHeight: !notifCenter.isCardOpen ? 0
+            // Animate the clamped outer height directly from the target content height
+            // so opening/closing stays in sync with implicitWidth even when the list
+            // overflows maxCardHeight.
+            readonly property real chromeHeight: !notifCenter.isCardOpen ? 0
                 : (notifCenter.showAllNotifications ? Theme.cardHeaderHeight + 40 : 20)
-            property real emptyHeight: (notifCenter.showAllNotifications && notifCenter.activeCount === 0) ? emptyState.implicitHeight : 0
+            readonly property real emptyHeight: (notifCenter.showAllNotifications && notifCenter.activeCount === 0) ? emptyState.implicitHeight : 0
 
             implicitWidth: notifCenter.isCardOpen ? (notifCenter.showAllNotifications ? (notifCenter.cardWidth + 20) : notifCenter.cardWidth) : Theme.moduleEdgeRadius
-            implicitHeight: Math.min(notifCenter.maxCardHeight, chromeHeight + emptyHeight + notifCenter.listHeight)
+            implicitHeight: Math.min(notifCenter.maxCardHeight, chromeHeight + emptyHeight + notifCenter.targetListHeight)
 
             Behavior on implicitWidth { NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutQuint } }
-            Behavior on chromeHeight { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutQuint } }
-            Behavior on emptyHeight { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutQuint } }
+            Behavior on implicitHeight { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutQuint } }
 
             property bool isHovered: (containerHoverHandler ? containerHoverHandler.hovered : false) || (cardHoverHandler ? cardHoverHandler.hovered : false)
 
@@ -208,7 +238,7 @@ Item {
                     id: cardHoverHandler
                 }
 
-                Behavior on opacity { NumberAnimation { duration: Theme.verticalDuration / 2; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
 
                 hasHeader: showCenterChrome
                 property bool volExpanded: false
@@ -1030,6 +1060,21 @@ Item {
             }
             return maxF
         }
+        readonly property real targetHeight: {
+            var sum = 0
+            var hasVisible = false
+            for (var i = 0; i < toastsRepeater.count; ++i) {
+                var item = toastsRepeater.itemAt(i)
+                if (item && item.targetSlotHeight > 0) {
+                    sum += item.targetSlotHeight
+                    hasVisible = true
+                }
+            }
+            if (!hasVisible) return 0
+            var targetToasts = Math.max(0, sum - toastGap)
+            var targetPeek = (notifCenter.showAllNotifications && grouped && !expanded) ? peekHeight : 0
+            return (headerHeight + innerPad) + targetToasts + targetPeek + toastMargin + notifCenter.itemGap
+        }
 
         readonly property real headerSlot: (headerHeight + innerPad) * groupFraction
         property real peekBase: (notifCenter.showAllNotifications && grouped && !expanded) ? peekHeight : 0
@@ -1208,6 +1253,7 @@ Item {
                             required property var notifData
                             required property int index
                             readonly property alias toastFraction: toast.shownFraction
+                            readonly property real targetSlotHeight: toast.shouldBeVisible ? (toast.implicitHeight + grp.toastGap) : 0
 
                             width: toastsCol.width
                             height: toast.height + grp.toastGap * toast.shownFraction
