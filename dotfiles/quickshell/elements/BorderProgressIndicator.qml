@@ -34,6 +34,8 @@ Item {
         ColorAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic }
     }
     property bool showTrack: true
+    property color trackColor: accentColor
+    property bool trimTrack: false
     property real trackWidth: 1.5
     property real glowWidth: 5.0
     property real coreWidth: 2.0
@@ -78,11 +80,16 @@ Item {
     readonly property bool _hasActiveStroke: _clampedProgress > 0.002
     readonly property real _trimStart: unwind ? (1.0 - _clampedProgress) : 0.0
     readonly property real _trimEnd: unwind ? 1.0 : _clampedProgress
+    readonly property bool _hasUnfilledStroke: (1.0 - _clampedProgress) > 0.002
+    readonly property bool _showTrackStroke: showTrack && (!trimTrack || _hasUnfilledStroke)
+    readonly property real _trackTrimStart: !trimTrack ? 0.0 : (unwind ? 0.0 : (_hasActiveStroke ? _clampedProgress : 0.0))
+    readonly property real _trackTrimEnd: !trimTrack ? 1.0 : (unwind ? (_hasActiveStroke ? (1.0 - _clampedProgress) : 1.0) : 1.0)
 
-    readonly property real _x1: inset
-    readonly property real _y1: inset
-    readonly property real _x2: Math.max(_x1, width - inset)
-    readonly property real _y2: Math.max(_y1, height - inset)
+    readonly property real _pad: Math.ceil(Math.max(glowWidth, coreWidth, trackWidth) / 2) + 2
+    readonly property real _x1: _pad + inset
+    readonly property real _y1: _pad + inset
+    readonly property real _x2: Math.max(_x1, _pad + width - inset)
+    readonly property real _y2: Math.max(_y1, _pad + height - inset)
     readonly property real _cx: (_x1 + _x2) / 2
     readonly property real _maxR: Math.min((_x2 - _x1) / 2, (_y2 - _y1) / 2)
 
@@ -91,7 +98,7 @@ Item {
     readonly property real _rBR: Math.max(0, Math.min(bottomRightRadius - inset, _maxR))
     readonly property real _rBL: Math.max(0, Math.min(bottomLeftRadius - inset, _maxR))
 
-    readonly property color _trackColor: Qt.rgba(accentColor.r, accentColor.g, accentColor.b, trackOpacity)
+    readonly property color _trackColor: Qt.rgba(trackColor.r, trackColor.g, trackColor.b, trackOpacity)
     readonly property color _glowColor: Qt.rgba(
         accentColor.r,
         accentColor.g,
@@ -122,15 +129,31 @@ Item {
     }
 
     Shape {
-        anchors.fill: parent
+        x: -root._pad
+        y: -root._pad
+        width: root.width + root._pad * 2
+        height: root.height + root._pad * 2
         preferredRendererType: Shape.CurveRenderer
         antialiasing: true
         smooth: true
 
-        // Layer 1: Subtle full-perimeter track
+        // 2x padded supersampled texture prevents Shape.CurveRenderer scaling artifacts
+        // and gives clean trilinear filtering while parent scale animates on hover/press
+        layer.enabled: root.visible && width > 1 && height > 1
+        layer.smooth: true
+        layer.mipmap: true
+        layer.textureSize: Qt.size(
+            Math.max(1, Math.min(2048, Math.round(width * 2))),
+            Math.max(1, Math.min(2048, Math.round(height * 2)))
+        )
+
+        // Layer 1: Perimeter track (full or unfilled-only when trimTrack is enabled)
         TracePath {
             strokeWidth: root.trackWidth
-            strokeColor: root.showTrack ? root._trackColor : "transparent"
+            capStyle: ShapePath.FlatCap
+            strokeColor: root._showTrackStroke ? root._trackColor : "transparent"
+            trim.start: root._trackTrimStart
+            trim.end: root._trackTrimEnd
         }
 
         // Layer 2: Soft glow under-stroke

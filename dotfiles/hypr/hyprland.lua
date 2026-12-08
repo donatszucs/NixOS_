@@ -190,6 +190,16 @@ hl.workspace_rule({
     on_created_empty = "spotify"
 })
 
+-- Qalculate special workspace rules
+hl.window_rule({
+    match = { class = "^([qQ]alculate-gtk)$" },
+    workspace = "special:qalculate-gtk silent",
+    float = true
+})
+hl.workspace_rule({
+    workspace = "special:qalculate-gtk",
+    on_created_empty = "qalculate-gtk"
+})
 -- ==========================================
 -- ANIMATIONS (Lua API)
 -- ==========================================
@@ -234,6 +244,7 @@ hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + M", hl.dsp.workspace.toggle_special("messenger"))
 hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("spotify"))
+hl.bind(mainMod .. " + C", hl.dsp.workspace.toggle_special("qalculate-gtk"))
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.fullscreen())
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd("pkill wlsunset || wlsunset -l 47.5 -L 19.0 -t 3500 -T 6500"))
 
@@ -289,7 +300,6 @@ hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("grim -g \"$(slurp)\" - | wl-
 
 -- Utilities (Lock, Calc, Cliphist, RBW, SavedMenu, Quickshell VRAM Saving Mode)
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprlock"))
-hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("[float; size 800 600] qalculate-gtk"))
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("bash -c 'quickshell ipc call cliphist-$(hyprctl activeworkspace -j | jq -r \".monitor\") toggle'"))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("bash -c 'quickshell ipc call rbw-$(hyprctl activeworkspace -j | jq -r \".monitor\") toggle'"))
 hl.bind(mainMod .. " + H", hl.dsp.exec_cmd("bash -c 'quickshell ipc call sysmon-$(hyprctl activeworkspace -j | jq -r \".monitor\") toggle'"))

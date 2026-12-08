@@ -512,11 +512,13 @@ ExpandableModule {
         animateProgress: !nowPlayingModule.scrubbing && collapsedProgressBorder.visible
         animationDuration: 350
         animationEasing: Easing.Linear
-        colorKey: titleText
         accentColor: Theme.palettePaper
         coreOpacity: 1.0
         glowOpacity: 0.38
-        trackOpacity: 0.22
+        trimTrack: true
+        trackColor: Theme.paletteInk
+        trackWidth: 3.5
+        trackOpacity: 0.55
         topLeftRadius: nowPlayingModule.headerPill.pill.topLeftRadius
         topRightRadius: nowPlayingModule.headerPill.pill.topRightRadius
         bottomLeftRadius: nowPlayingModule.headerPill.pill.bottomLeftRadius

@@ -193,48 +193,58 @@ ModuleButton {
         }
 
         // Background album art image (collapsed only).
-        // ClippingRectangle clips with an analytic, anti-aliased rounded-rect shader in the
-        // item's own (scaled) space, so the edge always matches the pill outline.
-        ClippingRectangle {
-            id: _bgImgContainer
+        // Render ClippingRectangle + MultiEffect into a native mipmapped layer at unscaled local
+        // coordinates so pillBg.scale scales the clipped thumbnail 1:1 with the pill outline.
+        Item {
+            id: _bgImgLayer
             anchors.fill: parent
             anchors.margins: root.pillBorderWidth
-            color: "transparent"
             visible: root.bgImageSource !== "" && opacity > 0
             opacity: root.expanded ? 0.0 : 1.0
-
-            topLeftRadius: Math.max(0, pillBg.topLeftRadius - root.pillBorderWidth)
-            topRightRadius: Math.max(0, pillBg.topRightRadius - root.pillBorderWidth)
-            bottomLeftRadius: Math.max(0, pillBg.bottomLeftRadius - root.pillBorderWidth)
-            bottomRightRadius: Math.max(0, pillBg.bottomRightRadius - root.pillBorderWidth)
 
             Behavior on opacity {
                 NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
             }
 
-            Image {
-                id: _bgImg
-                anchors.fill: parent
-                fillMode: Image.PreserveAspectCrop
-                source: root.bgImageSource
-                sourceSize.width: 300
-                asynchronous: true
-                smooth: true
-                visible: false
-            }
+            layer.enabled: visible && width > 1 && height > 1
+            layer.smooth: true
+            layer.mipmap: true
 
-            MultiEffect {
+            ClippingRectangle {
+                id: _bgImgContainer
                 anchors.fill: parent
-                source: _bgImg
-                opacity: root.bgImageOpacity
-                brightness: root.bgImageBrightness
-                contrast: root.bgImageContrast
-            }
+                color: "transparent"
 
-            Rectangle {
-                anchors.fill: parent
-                visible: root.bgImageDarkOverlayOpacity > 0
-                color: Qt.rgba(Theme.paletteInk.r, Theme.paletteInk.g, Theme.paletteInk.b, root.bgImageDarkOverlayOpacity)
+                topLeftRadius: Math.max(0, pillBg.topLeftRadius - root.pillBorderWidth)
+                topRightRadius: Math.max(0, pillBg.topRightRadius - root.pillBorderWidth)
+                bottomLeftRadius: Math.max(0, pillBg.bottomLeftRadius - root.pillBorderWidth)
+                bottomRightRadius: Math.max(0, pillBg.bottomRightRadius - root.pillBorderWidth)
+
+                Image {
+                    id: _bgImg
+                    anchors.fill: parent
+                    fillMode: Image.PreserveAspectCrop
+                    source: root.bgImageSource
+                    sourceSize.width: 300
+                    asynchronous: true
+                    smooth: true
+                    visible: false
+                }
+
+                MultiEffect {
+                    anchors.fill: parent
+                    source: _bgImg
+                    autoPaddingEnabled: false
+                    opacity: root.bgImageOpacity
+                    brightness: root.bgImageBrightness
+                    contrast: root.bgImageContrast
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: root.bgImageDarkOverlayOpacity > 0
+                    color: Qt.rgba(Theme.paletteInk.r, Theme.paletteInk.g, Theme.paletteInk.b, root.bgImageDarkOverlayOpacity)
+                }
             }
         }
 
