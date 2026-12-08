@@ -30,8 +30,8 @@ Item {
     readonly property var pal: Theme.palette(variant)
 
     property color  accent: pal.base
-    property color  accentText: variant === "neutral" ? Theme.paletteInk : pal.text
-    property color  restIconColor: (variant === "neutral" || variant === "dark" || variant === "transparent")
+    property color  accentText: Theme.contrastText(accent)
+    property color  restIconColor: (accent.a < 0.95 || Theme.luminance(accent) < 0.25)
         ? Theme.textPrimary
         : Qt.lighter(accent, 1.28)
     property bool   active: false

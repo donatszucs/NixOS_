@@ -13,7 +13,7 @@ Item {
 
     property color accent: pal.base
     property int   frameWidth: 2
-    readonly property color defaultColor: glassColor(0.05, 0.52)
+    readonly property color defaultColor: glassColor(0.15, 0.55)
     property color color: defaultColor
     property real  radius: Theme.cardRadius
     clip: true
@@ -25,8 +25,8 @@ Item {
     }
 
     // ── Shadow configuration ─────────────────────────────────────────
-    property bool shadowEnabled: false
-    property color shadowColor: Qt.rgba(0, 0, 0, 0.65)
+    property bool shadowEnabled: true
+    property color shadowColor: Qt.rgba(0, 0, 0, 0.6)
     property real shadowBlur: 0.8
     property real shadowVerticalOffset: 2
     property real shadowHorizontalOffset: 0
@@ -45,8 +45,8 @@ Item {
     property bool hasHeader: headerTitle !== "" || headerIcon !== ""
     property real headerHeight: Theme.cardHeaderHeight
     property real headerInverseRadius: radius
-    property color headerColor: glassColor(variant === "dark" ? 0.30 : 0.26, 0.42)
-    property real frameBottomOpacity: 0.25
+    property color headerColor: glassColor(0.26, 0.42)
+    property real frameBottomOpacity: 0.45
     property string headerTitle: ""
     property string headerIcon: ""
     property real headerRightMargin: 7

@@ -21,33 +21,49 @@ ModuleButton {
     property bool animatePercent: true
     property string pillText: ""
     property int pillTextFontSize: Theme.fontSize - 1
+
+    // ── Pill Color Setup ─────────────────────────────────────────────
     property string pillVariant: root.variant
-    property var pillPal: Theme.palette(pillVariant)
-    readonly property color _derivedPillFill: {
-        if (pillPal.base.a <= 0.001) return Qt.rgba(0, 0, 0, 0)
-        if (pillVariant === "dark")  return Qt.darker(Theme.palettePaper, 2.0)
-        if (pillPal.base.a < 0.95)   return Qt.rgba(0.5, 0.5, 0.5, 0.5)
-        if (pillVariant === "red")   return Qt.rgba(1, 1, 1, 0.2)
-        return Qt.darker(pillPal.base, 1.4)
+    readonly property var pillPal: Theme.palette(pillVariant)
+    property real pillColorOpacity: root.colorOpacity
+
+    // Optional overrides (null = derive from pillPal)
+    property var pillFillColor: null
+    property var pillTrackColor: null
+    property var pillBorderColor: null
+    property int pillBorderWidth: 0
+
+    // Subtle vertical sheen opacity curve shared by track and progress fill
+    property real gradientOpacityTop: 0.78
+    property real gradientOpacityMid: 0.68
+    property real gradientOpacityBottom: 0.88
+
+    // Un-animated targets (kept separate from animated properties so Behaviors don't cascade)
+    readonly property color _targetFillColor: pillFillColor !== null ? pillFillColor : pillPal.pill
+    readonly property color _targetTrackColor: pillTrackColor !== null ? pillTrackColor : Qt.darker(_targetFillColor, 1.3)
+    readonly property color _targetBorderColor: {
+        if (pillBorderColor !== null) return pillBorderColor
+        if (root.expanded) return Qt.rgba(0, 0, 0, 0)
+        return _withAlpha(pillPal.border, root.pillColorOpacity)
     }
-    readonly property color _derivedPillBorder: {
-        if (pillPal.base.a <= 0.001) return Qt.rgba(0, 0, 0, 0)
-        return pillVariant === "light" ? Qt.rgba(1, 1, 1, 0.3) : Qt.rgba(1, 1, 1, 0.2)
+
+    property color _fillColor: _targetFillColor
+    property color _trackColor: _targetTrackColor
+    property color _borderColor: _targetBorderColor
+
+    Behavior on _fillColor   { ColorAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
+    Behavior on _trackColor  { ColorAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
+    Behavior on _borderColor { ColorAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic } }
+
+    function _withAlpha(c, alphaScale) {
+        return Qt.rgba(c.r, c.g, c.b, c.a * alphaScale)
     }
+
+    // ── Pill Sizing & Radii ──────────────────────────────────────────
     property int pillRadius: expanded ? pillExpandedRadius : Theme.pillCollapsedRadius
     property int pillExpandedRadius: Theme.pillExpandedRadius
     property int pillHeight: Theme.pillHeight
     property int pillPaddingH: expanded ? Theme.pillExpandedPaddingH : Theme.pillCollapsedPaddingH
-    property real pillColorOpacity: root.colorOpacity 
-    property var pillBorderColor: null
-    property int pillBorderWidth: 0
-    readonly property color effectiveBorderColor: pillBorderColor !== null
-        ? pillBorderColor
-        : Qt.rgba(root._derivedPillBorder.r, root._derivedPillBorder.g, root._derivedPillBorder.b, root._derivedPillBorder.a * root.pillColorOpacity * gradientOpacityBorder)
-    property var pillFillColor: null
-    readonly property color effectiveFillColor: pillFillColor !== null
-        ? pillFillColor
-        : root._derivedPillFill
 
     // ── Shadow configuration ─────────────────────────────────────────
     property bool shadowEnabled: true
@@ -60,15 +76,6 @@ ModuleButton {
     property real contactShadowSpread: 0.5
     property real contactShadowVerticalOffset: 1
     property real contactShadowHorizontalOffset: 0
-
-    property real gradientOpacityBorder: root.expanded ? 0.0 : 1.0
-    property real gradientOpacityTop: pillVariant === "neutral" ? 0.9 : 0.78
-    property real gradientOpacityMid: pillVariant === "neutral" ? 0.85 : 0.68
-    property real gradientOpacityBottom: pillVariant === "neutral" ? 0.95 : 0.85
-
-    property color gradientTop : Qt.darker(root._derivedPillFill, 1.3)
-    property color gradientMid : Qt.darker(root._derivedPillFill, 1.3)
-    property color gradientBottom : Qt.darker(root._derivedPillFill, 1.3)
 
     property string bgImageSource: ""
     property real bgImageOpacity: 0.35
@@ -143,7 +150,7 @@ ModuleButton {
         OuterShadow {
             id: contactShadow
             z: -2
-            shadowEnabled: root.shadowEnabled && root.pillColorOpacity > 0.001 && root.pillPal.base.a > 0.001
+            shadowEnabled: root.shadowEnabled && root.pillColorOpacity > 0.001 && root._targetTrackColor.a > 0.001
             ambientEnabled: false
             shadowColor: root.shadowColor
             contactShadowOpacity: root.contactShadowOpacity
@@ -167,7 +174,12 @@ ModuleButton {
             bottomRightRadius: parent.bottomRightRadius
 
             color: "transparent"
-            gradient: pillGradient
+            gradient: Gradient {
+                orientation: Gradient.Vertical
+                GradientStop { position: 0.0; color: root._withAlpha(root._trackColor, root.pillColorOpacity * root.gradientOpacityTop) }
+                GradientStop { position: 0.2; color: root._withAlpha(root._trackColor, root.pillColorOpacity * root.gradientOpacityMid) }
+                GradientStop { position: 1.0; color: root._withAlpha(root._trackColor, root.pillColorOpacity * root.gradientOpacityBottom) }
+            }
 
             layer.enabled: root.shadowEnabled
             layer.smooth: true
@@ -177,26 +189,6 @@ ModuleButton {
                 shadowBlur: root.shadowBlur
                 shadowVerticalOffset: root.shadowVerticalOffset
                 shadowHorizontalOffset: root.shadowHorizontalOffset
-            }
-        }
-
-        Gradient {
-            id: pillGradient
-            orientation: Gradient.Vertical
-            GradientStop {
-                position: 0.0
-                color: Qt.rgba(gradientTop.r, gradientTop.g, gradientTop.b, gradientTop.a * root.pillColorOpacity * gradientOpacityTop)
-            }
-            GradientStop {
-                position: 0.2
-                color: Qt.rgba(gradientMid.r, gradientMid.g, gradientMid.b, gradientMid.a * root.pillColorOpacity * gradientOpacityMid)
-            }
-            GradientStop {
-                position: 1.0
-                color: Qt.rgba(gradientBottom.r, gradientBottom.g, gradientBottom.b, gradientBottom.a * root.pillColorOpacity * gradientOpacityBottom)
-                Behavior on color {
-                    ColorAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
-                }
             }
         }
 
@@ -268,21 +260,9 @@ ModuleButton {
                 color: "transparent"
                 gradient: Gradient {
                     orientation: Gradient.Vertical
-                    GradientStop {
-                        position: 0.0
-                        color: Qt.rgba(root.effectiveFillColor.r, root.effectiveFillColor.g, root.effectiveFillColor.b, root.effectiveFillColor.a * root.pillColorOpacity * root.gradientOpacityTop)
-                    }
-                    GradientStop {
-                        position: 0.2
-                        color: Qt.rgba(root.effectiveFillColor.r, root.effectiveFillColor.g, root.effectiveFillColor.b, root.effectiveFillColor.a * root.pillColorOpacity * root.gradientOpacityMid)
-                    }
-                    GradientStop {
-                        position: 1.0
-                        color: Qt.rgba(root.effectiveFillColor.r, root.effectiveFillColor.g, root.effectiveFillColor.b, root.effectiveFillColor.a * root.pillColorOpacity * root.gradientOpacityBottom)
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
-                        }
-                    }
+                    GradientStop { position: 0.0; color: root._withAlpha(root._fillColor, root.pillColorOpacity * root.gradientOpacityTop) }
+                    GradientStop { position: 0.2; color: root._withAlpha(root._fillColor, root.pillColorOpacity * root.gradientOpacityMid) }
+                    GradientStop { position: 1.0; color: root._withAlpha(root._fillColor, root.pillColorOpacity * root.gradientOpacityBottom) }
                 }
             }
         }
@@ -291,17 +271,14 @@ ModuleButton {
         // Overlay border so it displays evenly over both track and fill colors
         Rectangle {
             anchors.fill: parent
+            visible: root.pillBorderWidth > 0 && root._borderColor.a > 0.001
             topLeftRadius: parent.topLeftRadius
             topRightRadius: parent.topRightRadius
             bottomLeftRadius: parent.bottomLeftRadius
             bottomRightRadius: parent.bottomRightRadius
             color: "transparent"
-            border.color: root.effectiveBorderColor
+            border.color: root._borderColor
             border.width: root.pillBorderWidth
-
-            Behavior on border.color {
-                ColorAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
-            }
         }
 
         // Text inside the pill

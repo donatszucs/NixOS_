@@ -21,55 +21,63 @@ QtObject {
     readonly property color cardBorder:     Qt.rgba(palettePaper.r, palettePaper.g, palettePaper.b, 0.22)
 
     // ── Variant palettes ─────────────────────────────────────────────
-    // Each variant defines only its core identity (base, text, border).
-    // Interactive states (hover/pressed/glass/frame/pill) are derived by the elements themselves.
+    // Each variant defines its core identity (base, text, border, pill).
+    // Elements derive interactive/surface colors from these palette tokens without checking variant strings.
     // Use as: Theme.palette("light") or Theme.light
     readonly property QtObject dark: QtObject {
         readonly property color base:   theme.paletteInk
         readonly property color text:   theme.palettePaper
         readonly property color border: Qt.rgba(base.r, base.g, base.b, 0.7)
+        readonly property color pill:   Qt.darker(theme.palettePaper, 2.0)
     }
 
     readonly property QtObject neutral: QtObject {
         readonly property color base:   Qt.rgba(1, 1, 1, 0.22)
         readonly property color text:   theme.palettePaper
         readonly property color border: Qt.rgba(1, 1, 1, 0.24)
+        readonly property color pill:   Qt.rgba(0.5, 0.5, 0.5, 0.75)
     }
 
     readonly property QtObject light: QtObject {
         readonly property color base:   theme.palettePaper
         readonly property color text:   theme.paletteInk
         readonly property color border: Qt.rgba(base.r, base.g, base.b, 0.8)
+        readonly property color pill:   Qt.darker(base, 1.4)
     }
 
     readonly property QtObject red: QtObject {
         readonly property color base:   "#e17580"
         readonly property color text:   "#2a202f"
         readonly property color border: Qt.darker(theme.statusRed, 1.2)
+        readonly property color pill:   Qt.darker(base, 1.4)
     }
 
     readonly property QtObject blue: QtObject {
         readonly property color base:   theme.statusBlue
         readonly property color text:   theme.paletteInk
         readonly property color border: Qt.rgba(base.r, base.g, base.b, 0.8)
+        readonly property color pill:   Qt.darker(base, 1.4)
     }
 
     readonly property QtObject green: QtObject {
         readonly property color base:   theme.statusGreen
         readonly property color text:   theme.paletteInk
         readonly property color border: Qt.rgba(base.r, base.g, base.b, 0.8)
+        readonly property color pill:   Qt.darker(base, 1.4)
     }
 
     readonly property QtObject yellow: QtObject {
         readonly property color base:   theme.statusYellow
         readonly property color text:   theme.paletteInk
         readonly property color border: Qt.rgba(base.r, base.g, base.b, 0.8)
+        readonly property color pill:   Qt.darker(base, 1.4)
     }
 
     readonly property QtObject transparent: QtObject {
         readonly property color base:   Qt.rgba(0, 0, 0, 0)
         readonly property color text:   theme.palettePaper
         readonly property color border: Qt.rgba(0, 0, 0, 0)
+        readonly property color pill:   Qt.rgba(0, 0, 0, 0)
     }
 
     // Helper: resolve a variant name string → palette object
@@ -82,6 +90,17 @@ QtObject {
         if (name === "neutral")     return theme.neutral
         if (name === "transparent") return theme.transparent
         return theme.dark
+    }
+
+    // Helper: perceptual Rec.709 luminance of a color's RGB channels (0..1)
+    function luminance(c) {
+        return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+    }
+
+    // Helper: readable foreground text color over an opaque surface of color `c`
+    function contrastText(c) {
+        if (c.a <= 0.001) return theme.textPrimary
+        return luminance(c) > 0.45 ? theme.paletteInk : theme.palettePaper
     }
 
     // Helper: smoked-glass tint composited over paletteInk (shared by BaseCard & ListButton)
@@ -119,7 +138,7 @@ QtObject {
 
         var c = Qt.hsla(h, vivid ? 0.85 : 0.54, vivid ? 0.64 : 0.58, 1.0)
         // Perceptual Rec.709 luminance normalization so yellow/green/cyan match blue/violet weight
-        var lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+        var lum = theme.luminance(c)
         var targetLum = vivid ? 0.58 : 0.42
         var scale = lum > 0.001 ? Math.pow(targetLum / lum, 0.78) : 1.0
         var r = Math.max(0, Math.min(1, c.r * scale))

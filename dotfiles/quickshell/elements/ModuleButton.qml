@@ -42,7 +42,7 @@ Rectangle {
             var a = state === "hover" ? Math.min(1.0, c.a * 1.55) : c.a * 0.64
             return Qt.rgba(c.r, c.g, c.b, a)
         }
-        var lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+        var lum = Theme.luminance(c)
         if (state === "hover")   return Qt.lighter(c, lum < 0.25 ? 1.4 : 1.2)
         if (state === "pressed") return Qt.darker(c, (lum < 0.25 || lum > 0.35) ? 1.4 : 1.2)
         return c
