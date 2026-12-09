@@ -1,11 +1,9 @@
-// BorderProgressIndicator.qml — Reusable rounded-rectangle border trace indicator with glow & track
 import QtQuick
 import QtQuick.Shapes
 
 Item {
     id: root
 
-    // ── Progress & Animation ──────────────────────────────────────
     property real progress: 0.0
     property bool unwind: false
     property bool active: true
@@ -18,7 +16,6 @@ Item {
     property real pulseBoost: 0.0
     property int pulseDuration: 320
 
-    // ── Geometry & Radii ──────────────────────────────────────────
     property real inset: 1.0
     property real radius: 0
     property real topLeftRadius: radius
@@ -26,7 +23,6 @@ Item {
     property real bottomLeftRadius: radius
     property real bottomRightRadius: radius
 
-    // ── Stroke Styling ────────────────────────────────────────────
     property string colorKey: ""
     property bool vividColor: false
     property color accentColor: colorKey !== "" ? Theme.hashedAccent(colorKey, vividColor) : Theme.palettePaper
@@ -43,7 +39,6 @@ Item {
     property real glowOpacity: 0.22
     property real coreOpacity: 0.85
 
-    // ── Visibility & Transitions ──────────────────────────────────
     opacity: active ? 1.0 : 0.0
     Behavior on opacity {
         NumberAnimation { duration: root.fadeDuration; easing.type: Easing.OutCubic }
@@ -75,7 +70,6 @@ Item {
         easing.type: Easing.OutCubic
     }
 
-    // ── Derived Geometry & Colors ─────────────────────────────────
     readonly property real _clampedProgress: Math.max(0.0, Math.min(1.0, displayProgress))
     readonly property bool _hasActiveStroke: _clampedProgress > 0.002
     readonly property real _trimStart: unwind ? (1.0 - _clampedProgress) : 0.0
@@ -137,8 +131,7 @@ Item {
         antialiasing: true
         smooth: true
 
-        // 2x padded supersampled texture prevents Shape.CurveRenderer scaling artifacts
-        // and gives clean trilinear filtering while parent scale animates on hover/press
+        // 2x padded supersampled layer prevents Shape.CurveRenderer scaling artifacts.
         layer.enabled: root.visible && width > 1 && height > 1
         layer.smooth: true
         layer.mipmap: true
@@ -147,7 +140,6 @@ Item {
             Math.max(1, Math.min(2048, Math.round(height * 2)))
         )
 
-        // Layer 1: Perimeter track (full or unfilled-only when trimTrack is enabled)
         TracePath {
             strokeWidth: root.trackWidth
             capStyle: ShapePath.FlatCap
@@ -156,7 +148,6 @@ Item {
             trim.end: root._trackTrimEnd
         }
 
-        // Layer 2: Soft glow under-stroke
         TracePath {
             strokeWidth: root.glowWidth
             capStyle: ShapePath.RoundCap
@@ -165,7 +156,6 @@ Item {
             trim.end: root._trimEnd
         }
 
-        // Layer 3: Crisp core stroke
         TracePath {
             strokeWidth: root.coreWidth
             capStyle: ShapePath.RoundCap

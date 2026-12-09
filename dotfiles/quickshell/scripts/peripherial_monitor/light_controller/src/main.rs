@@ -21,8 +21,6 @@ fn unix_now() -> u64 {
         .as_secs()
 }
 
-// ── State ──
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LightState {
     pub status: LightStatus,
@@ -69,13 +67,11 @@ fn persist_path() -> Option<PathBuf> {
 }
 
 fn load_state() -> LightState {
-    // Try runtime state first
     if let Ok(f) = File::open(STATE_PATH) {
         if let Ok(s) = serde_json::from_reader(f) {
             return s;
         }
     }
-    // Then persisted
     if let Some(p) = persist_path() {
         if let Ok(f) = File::open(p) {
             if let Ok(s) = serde_json::from_reader(f) {
@@ -99,7 +95,6 @@ fn save_state(state: &LightState) -> std::io::Result<()> {
     f.write_all(b"\n")?;
     f.flush()?;
 
-    // Persist to survive reboots
     if let Some(p) = persist_path() {
         if let Ok(mut pf) = File::create(p) {
             let _ = pf.write_all(&bytes);
@@ -110,13 +105,10 @@ fn save_state(state: &LightState) -> std::io::Result<()> {
     Ok(())
 }
 
-// ── Main ──
-
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
 
-    // CLI mode: send command to running daemon
     if args.len() >= 2 {
         let command = args[1..].join(" ");
         let response = ipc::send_command(SOCKET_PATH, &command).await?;
@@ -127,7 +119,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
-    // Daemon mode
     println!("[light_controller] Starting");
     println!("[light_controller] State: {STATE_PATH}");
     println!("[light_controller] Socket: {SOCKET_PATH}");
@@ -143,7 +134,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let (tx_cmd, rx_cmd) = mpsc::channel::<ipc::LightCommand>(32);
 
-    // IPC server
     {
         let cmd_tx = tx_cmd.clone();
         tokio::spawn(async move {
@@ -153,13 +143,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // Run the light worker on the main task
     light_worker(running, rx_cmd).await;
 
     Ok(())
 }
-
-// ── Light worker ──
 
 async fn light_worker(
     running: Arc<AtomicBool>,
@@ -169,12 +156,11 @@ async fn light_worker(
     let mut current = load_state();
     let mut consecutive_failures: u32 = 0;
 
-    // Write initial state and do immediate first refresh
     let _ = save_state(&current);
     refresh(&mut controller, &mut current, &mut consecutive_failures).await;
 
     let mut poll = tokio::time::interval(Duration::from_secs(10));
-    poll.tick().await; // consume first immediate tick
+    poll.tick().await; // Consume immediate initial tick.
 
     while running.load(Ordering::SeqCst) {
         tokio::select! {
@@ -216,9 +202,9 @@ async fn refresh(
                 eprintln!(
                     "[light_controller] Refresh failed ({consecutive_failures}x): {e}"
                 );
-                // Drop controller on error so next time we reconnect fresh
+                // Drop controller to force a fresh reconnect on next poll.
                 *controller = None;
-                // Only declare disconnected after 2 consecutive failures to avoid flapping
+                // Require 2 consecutive failures before marking disconnected.
                 if *consecutive_failures >= 2 {
                     let new = disconnected_state(current);
                     if *current != new {
@@ -271,7 +257,7 @@ async fn handle_command(
         Err("Tapo device unavailable".into())
     };
 
-    // If failed, try reconnecting once and retrying
+    // Reconnect and retry once on failure.
     if result.is_err() {
         eprintln!("[light_controller] Action failed, reconnecting and retrying...");
         match TapoController::connect_from_env().await {
@@ -295,7 +281,6 @@ async fn handle_command(
         let _ = response_tx.send(Err(e.to_string()));
     } else {
         *consecutive_failures = 0;
-        // Refresh state after successful command
         refresh(controller, current, consecutive_failures).await;
         let _ = response_tx.send(Ok(()));
     }

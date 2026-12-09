@@ -1,4 +1,3 @@
-// Monitor Brightness control — uses ddcutil to control external monitor brightness
 import Quickshell.Io
 import QtQuick
 
@@ -20,7 +19,6 @@ PillBarButton {
     percent: brightness
     pillText: brightness + "% "
 
-    // Read brightness from cache on startup
     Component.onCompleted: {
         readCache()
     }
@@ -38,7 +36,6 @@ PillBarButton {
         debounceTimer.restart()
     }
 
-    // Read current brightness from cache
     Process {
         id: readCacheProc
         command: ["bash", "-c",
@@ -56,7 +53,7 @@ PillBarButton {
         }
     }
 
-    // Apply brightness to hardware (debounced)
+    // Debounce ddcutil I2C writes.
     Process {
         id: applyBrightnessProc
         command: ["bash", "-c", "echo " + root.brightness + " > " + cacheFile + "; ddcutil setvcp 10 " + root.brightness + " --display=" + displayNumber]

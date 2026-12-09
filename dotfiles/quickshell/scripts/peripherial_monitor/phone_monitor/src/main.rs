@@ -64,7 +64,7 @@ fn run_cmd(program: &str, args: &[&str]) -> Option<String> {
     }
 }
 
-/// Decodes busctl string representation, including octal escape sequences \ooo
+/// Decode busctl string output, including \ooo octal escapes.
 fn decode_busctl_string(raw: &str) -> String {
     let trimmed = raw.trim();
     let inner = match (trimmed.find('"'), trimmed.rfind('"')) {
@@ -115,7 +115,7 @@ fn extract_quoted_strings(raw: &str) -> Vec<String> {
 }
 
 fn get_active_device_id() -> Option<String> {
-    // 1. Try reachable + paired devices first
+    // Priority: reachable paired device > any paired device > kdeconnect-cli.
     if let Some(out) = run_cmd(
         "busctl",
         &["--user", "call", "org.kde.kdeconnect", "/modules/kdeconnect", "org.kde.kdeconnect.daemon", "devices", "bb", "true", "true"],
@@ -128,7 +128,6 @@ fn get_active_device_id() -> Option<String> {
         }
     }
 
-    // 2. Try any paired device
     if let Some(out) = run_cmd(
         "busctl",
         &["--user", "call", "org.kde.kdeconnect", "/modules/kdeconnect", "org.kde.kdeconnect.daemon", "devices", "bb", "false", "true"],
@@ -141,7 +140,6 @@ fn get_active_device_id() -> Option<String> {
         }
     }
 
-    // 3. Fallback to kdeconnect-cli
     if let Some(out) = run_cmd("kdeconnect-cli", &["-a", "--id-only"]) {
         for line in out.lines() {
             let trimmed = line.trim();
@@ -172,7 +170,6 @@ fn query_phone_state() -> PhoneState {
 
     let dev_path = format!("/modules/kdeconnect/devices/{}", dev);
 
-    // Name
     let name = run_cmd(
         "busctl",
         &["--user", "get-property", "org.kde.kdeconnect", &dev_path, "org.kde.kdeconnect.device", "name"],
@@ -180,7 +177,6 @@ fn query_phone_state() -> PhoneState {
     .map(|s| decode_busctl_string(&s))
     .unwrap_or_else(|| "Phone".to_string());
 
-    // isReachable
     let connected = run_cmd(
         "busctl",
         &["--user", "get-property", "org.kde.kdeconnect", &dev_path, "org.kde.kdeconnect.device", "isReachable"],
@@ -188,7 +184,6 @@ fn query_phone_state() -> PhoneState {
     .map(|s| s.contains("true"))
     .unwrap_or(false);
 
-    // IP
     let ip = run_cmd(
         "busctl",
         &["--user", "get-property", "org.kde.kdeconnect", &dev_path, "org.kde.kdeconnect.device", "reachableAddresses"],
@@ -196,7 +191,6 @@ fn query_phone_state() -> PhoneState {
     .map(|s| extract_ip(&s))
     .unwrap_or_default();
 
-    // Battery
     let bat_path = format!("{}/battery", dev_path);
     let level = run_cmd(
         "busctl",
@@ -216,7 +210,6 @@ fn query_phone_state() -> PhoneState {
     .map(|s| s.contains("true"))
     .unwrap_or(false);
 
-    // Cellular
     let conn_path = format!("{}/connectivity_report", dev_path);
     let signal = run_cmd(
         "busctl",

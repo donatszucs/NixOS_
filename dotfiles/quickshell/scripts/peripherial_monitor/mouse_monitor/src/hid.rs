@@ -28,7 +28,7 @@ pub struct MouseData {
     pub charging: bool,
 }
 
-/// Parse a raw battery byte into (level, charging).
+/// Parse raw battery byte into (level, charging).
 fn parse_battery_byte(raw: u8) -> Option<(u8, bool)> {
     if (raw & 0x80) != 0 {
         let masked = raw & 0x7F;
@@ -109,12 +109,12 @@ impl KeychronInterface {
         if slice.is_empty() {
             return None;
         }
-        // 0xB4 status report
+        // 0xB4 status report.
         if slice[0] == REPORT_ID_RESP && slice.len() > BATTERY_OFFSET {
             let (battery, charging) = parse_battery_byte(slice[BATTERY_OFFSET])?;
             return Some(MouseData { battery, charging });
         }
-        // 0x54 push update (legacy M6 1K dongle)
+        // 0x54 push update (legacy M6 1K dongle).
         if slice[0] == 0x54 && slice.len() >= 6 {
             let (battery, charging) = parse_battery_byte(slice[5])?;
             return Some(MouseData { battery, charging });
@@ -155,7 +155,7 @@ impl KeychronMonitor {
             let is_primary_control = iface_num == 4 || usage_page == 0xffc1;
             let is_control = is_primary_control || (iface_num > 1 && usage_page >= 0xff00);
 
-            // Skip mouse motion (iface 0) and keyboard (iface 1)
+            // Skip mouse motion (iface 0) and keyboard (iface 1).
             if iface_num == 0 || iface_num == 1 {
                 continue;
             }
@@ -169,7 +169,7 @@ impl KeychronMonitor {
             }
         }
 
-        // Fallback: try all matching devices if filtered selection found nothing
+        // Fall back to all matching devices when interface filtering finds none.
         if interfaces.is_empty() {
             for dev_info in api.device_list() {
                 if is_keychron_mouse(dev_info) {

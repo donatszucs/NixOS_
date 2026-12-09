@@ -6,7 +6,6 @@ ModuleButton {
     id: root
     clip: false
 
-    // ── Pill Scale & Hover/Press Animation (matching HeaderButton) ───
     property bool hasScaleAnimation: true
     property real normalScale: 1.0
     property real hoverScale: 0.95
@@ -22,23 +21,20 @@ ModuleButton {
     property string pillText: ""
     property int pillTextFontSize: Theme.fontSize - 1
 
-    // ── Pill Color Setup ─────────────────────────────────────────────
     property string pillVariant: root.variant
     readonly property var pillPal: Theme.palette(pillVariant)
     property real pillColorOpacity: root.colorOpacity
 
-    // Optional overrides (null = derive from pillPal)
     property var pillFillColor: null
     property var pillTrackColor: null
     property var pillBorderColor: null
     property int pillBorderWidth: 0
 
-    // Subtle vertical sheen opacity curve shared by track and progress fill
     property real gradientOpacityTop: 0.78
     property real gradientOpacityMid: 0.68
     property real gradientOpacityBottom: 0.88
 
-    // Un-animated targets (kept separate from animated properties so Behaviors don't cascade)
+    // Keep targets un-animated so Behaviors do not cascade.
     readonly property color _targetFillColor: pillFillColor !== null ? pillFillColor : pillPal.pill
     readonly property color _targetTrackColor: pillTrackColor !== null ? pillTrackColor : Qt.darker(_targetFillColor, 1.3)
     readonly property color _targetBorderColor: {
@@ -59,13 +55,11 @@ ModuleButton {
         return Qt.rgba(c.r, c.g, c.b, c.a * alphaScale)
     }
 
-    // ── Pill Sizing & Radii ──────────────────────────────────────────
     property int pillRadius: expanded ? pillExpandedRadius : Theme.pillCollapsedRadius
     property int pillExpandedRadius: Theme.pillExpandedRadius
     property int pillHeight: Theme.pillHeight
     property int pillPaddingH: expanded ? Theme.pillExpandedPaddingH : Theme.pillCollapsedPaddingH
 
-    // ── Shadow configuration ─────────────────────────────────────────
     property bool shadowEnabled: true
     property color shadowColor: Qt.rgba(0, 0, 0, 1.0)
     property real shadowBlur: 1.0
@@ -111,7 +105,6 @@ ModuleButton {
         NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutQuint }
     }
 
-    // Smooth percentage animation
     property real animatedPercent: percent
     Behavior on animatedPercent {
         enabled: root.animatePercent
@@ -121,7 +114,6 @@ ModuleButton {
     label: pillText
     textColor: "transparent"
 
-    // Outer pill background
     Rectangle {
         id: pillBg
         anchors.horizontalCenter: parent.horizontalCenter
@@ -145,8 +137,7 @@ ModuleButton {
             NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic }
         }
 
-        // Tight outer-only contact shadow so the shadow starts darker right at the pill edge
-        // without increasing the overall shadow footprint or darkening the translucent pill fill.
+        // Outer-only contact shadow darkens the edge without darkening translucent pill fill.
         OuterShadow {
             id: contactShadow
             z: -2
@@ -192,9 +183,7 @@ ModuleButton {
             }
         }
 
-        // Background album art image (collapsed only).
-        // Render ClippingRectangle + MultiEffect into a native mipmapped layer at unscaled local
-        // coordinates so pillBg.scale scales the clipped thumbnail 1:1 with the pill outline.
+        // Unscaled mipmapped layer scales clipped thumbnail 1:1 with pillBg.scale.
         Item {
             id: _bgImgLayer
             anchors.fill: parent
@@ -248,7 +237,6 @@ ModuleButton {
             }
         }
 
-        // Inner percentage fill (clipped linearly)
         Item {
             anchors {
                 left: parent.left
@@ -278,7 +266,7 @@ ModuleButton {
         }
 
 
-        // Overlay border so it displays evenly over both track and fill colors
+        // Render border above track and fill.
         Rectangle {
             anchors.fill: parent
             visible: root.pillBorderWidth > 0 && root._borderColor.a > 0.001
@@ -291,7 +279,6 @@ ModuleButton {
             border.width: root.pillBorderWidth
         }
 
-        // Text inside the pill
         Text {
             id: _pillTextItem
             anchors.fill: parent
@@ -313,7 +300,6 @@ ModuleButton {
             }
         }
 
-        // Custom collapsed content slot (fades out automatically when expanded)
         Item {
             id: _pillCustomContent
             anchors.fill: parent

@@ -1,4 +1,3 @@
-// App Launcher — expands downward with search + installed app list
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -20,7 +19,6 @@ ModuleButton {
     color: "transparent"
     border.width: 0
 
-    // ── Shadow configuration ─────────────────────────────────────────
     property bool shadowEnabled: true
     property color shadowColor: Qt.rgba(0, 0, 0, 0.85)
  
@@ -61,7 +59,6 @@ ModuleButton {
     property int  maxVisible:  6
     property int  padding:    Theme.cardPadding
 
-    // JS array of DesktopEntry objects matching the current search
     property var filteredApps: []
 
     function isSpecialActive(specName) {
@@ -189,7 +186,6 @@ ModuleButton {
         }
     }
 
-    // ── Helpers ───────────────────────────────────────────────────
     function filterApps(query) {
         var q = query.toLowerCase()
         var all = DesktopEntries.applications.values
@@ -199,7 +195,6 @@ ModuleButton {
             if (!q || entry.name.toLowerCase().indexOf(q) >= 0)
                 result.push(entry)
         }
-        // sort alphabetically
         result.sort(function(a, b) { return a.name.localeCompare(b.name) })
         filteredApps = result
     }
@@ -229,7 +224,7 @@ ModuleButton {
         }
     }
 
-    // ── IPC trigger (Super+R from hyprland) ──────────────────────
+    // Keybind trigger: Super+R.
     IpcHandler {
         target: "launcher-" + launcherModule.screenName
         function toggle(): void {
@@ -254,7 +249,6 @@ ModuleButton {
         }
     }
 
-    // ── Expandable panel ────────────────────────────────────────────
     BaseCard {
         id: launcherCard
         anchors.fill: parent
@@ -275,7 +269,6 @@ ModuleButton {
         headerBar.clip: launcherModule.activeDragCount === 0
 
         headerContent: [
-            // Header row (same height as collapsed bar, keeps visual alignment)
             RowLayout {
                 id: headerRow
                 anchors {
@@ -491,7 +484,6 @@ ModuleButton {
                 }
             }
 
-            // App list
             Rectangle {
                 id: appListRect
                 Layout.fillWidth: true
@@ -499,7 +491,7 @@ ModuleButton {
                     ? Math.min(launcherModule.filteredApps.length, launcherModule.maxVisible)
                     : 0
                 implicitHeight: visibleItems > 0
-                    ? (visibleItems * Theme.listHeight + (visibleItems - 1) * 5) // item height + spacing
+                    ? (visibleItems * Theme.listHeight + (visibleItems - 1) * 5)
                     : 0
                 color: "transparent"
                 radius: Theme.cardItemRadius
@@ -561,7 +553,6 @@ ModuleButton {
                 }
             }
 
-            // Search bar
             ModuleButton {
                 Layout.fillWidth: true
                 Layout.topMargin: - launcherModule.padding
@@ -582,39 +573,35 @@ ModuleButton {
                     horizontalAlignment: TextInput.AlignHCenter 
                     focus: true
 
-                    // Completely hide the default cursor
+                    // Hide default cursor; replaced by animated underline bar below.
                     cursorDelegate: Item {}
 
-                    // Dynamic flashing underline bar
                     Rectangle {
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 2
                         anchors.horizontalCenter: parent.horizontalCenter
                         
-                        // Match text width. If empty, default to a 20px dash.
                         width: searchField.text.length > 0 ? searchField.contentWidth + 8 : placeholder.contentWidth + 8
                         height: 2
                         color: Theme.textPrimary 
                         radius: 1 
 
-                        // Smoothly animate the bar growing/shrinking as you type
                         Behavior on width {
                             NumberAnimation { duration: 100; easing.type: Easing.OutQuad }
                         }
 
-                        // The breathing animation
                         SequentialAnimation on opacity {
                             loops: Animation.Infinite
-                            running: searchField.activeFocus && !SharedState.vramSavingMode // Only breathe when focused
+                            running: searchField.activeFocus && !SharedState.vramSavingMode
                             
                             NumberAnimation { 
                                 to: 0.3
-                                duration: 2000 // 1 second to exhale
+                                duration: 2000
                                 easing.type: Easing.InOutSine 
                             }
                             NumberAnimation { 
-                                to: 1.0 // Fades back to full opacity
-                                duration: 1000 // 1 second to inhale
+                                to: 1.0
+                                duration: 1000
                                 easing.type: Easing.InOutSine 
                             }
                         }

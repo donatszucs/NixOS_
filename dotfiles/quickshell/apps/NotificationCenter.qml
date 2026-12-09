@@ -1,5 +1,3 @@
-// notifCenter.qml — DBus notification server & notification center
-// Displays notifications in a unified card inside the corner base container with inverse radiuses.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -13,14 +11,10 @@ import "../elements"
 Item {
     id: notifCenter
 
-    // ── Geometry & State ────────────────────────────────────────────────
     readonly property int cardWidth: 350
     readonly property int maxCardHeight: 650
 
-    // Gap between stacked items. Every item carries its own gap (scaled by how
-    // much of it is shown) instead of using Column spacing, which would step
-    // whenever an item flips visible/invisible. The last item's trailing gap is
-    // removed by scaling with maxGroupFraction.
+    // Per-item scaled gap avoids layout steps on visibility changes; maxGroupFraction removes trailing gap.
     readonly property int itemGap: 8
     readonly property real maxGroupFraction: {
         var maxF = 0
@@ -52,7 +46,6 @@ Item {
     readonly property int totalCount: SharedState.notificationsModel.count
     readonly property int activeCount: Math.max(0, totalCount - Object.keys(SharedState.dismissingNotifs).length)
 
-    // A new notification scrolls the list back to the top.
     Connections {
         target: SharedState.notificationsModel
         function onRowsInserted(parent, first, last) {
@@ -60,7 +53,6 @@ Item {
         }
     }
 
-    // Hover management
     readonly property bool rawHovered: (cornerHoverHandler && cornerHoverHandler.hovered) || (containerRect && containerRect.isHovered === true)
     property bool isHovered: false
     readonly property bool showAllNotifications: isHovered || isManuallyOpen || inlineReplyInputFocused
@@ -92,14 +84,13 @@ Item {
         }
     }
 
-    // Overall geometry sizing for Bar.qml's mask Region
+    // Bounds for Bar.qml input mask.
     implicitWidth: Math.max(notifGrid.implicitWidth, cornerTrigger.width)
     implicitHeight: Math.max(notifGrid.implicitHeight, cornerTrigger.height)
 
     width: implicitWidth
     height: implicitHeight
 
-    // IPC support for external toggle (e.g. hyprland keybinding)
     IpcHandler {
         target: screenName !== "" ? "notifications-" + screenName : "notifications"
         function toggle(): void {
@@ -119,7 +110,6 @@ Item {
         }
     }
 
-    // ── Corner Base with Inverse Radiuses ───────────────────────────────
     GridLayout {
         id: notifGrid
         anchors.bottom: parent.bottom
@@ -128,7 +118,6 @@ Item {
         columnSpacing: 0
         rowSpacing: 0
 
-        // [Row 0, Col 1] Top Inverse Radius
         InverseRadius {
             id: topRadius
             Layout.row: 0
@@ -143,7 +132,6 @@ Item {
             animated: false
         }
 
-        // [Row 1, Col 0] Side/Bottom Inverse Radius
         InverseRadius {
             id: sideRadius
             Layout.row: 1
@@ -161,7 +149,6 @@ Item {
             animated: false
         }
 
-        // [Row 1, Col 1] Main Notification Container
         Rectangle {
             id: containerRect
             Layout.row: 1
@@ -173,9 +160,7 @@ Item {
             clip: true
             topLeftRadius: Theme.moduleEdgeRadius + 10
 
-            // Animate the clamped outer height directly from the target content height
-            // so opening/closing stays in sync with implicitWidth even when the list
-            // overflows maxCardHeight.
+            // Animate outer height from target content height to match implicitWidth on overflow.
             readonly property real chromeHeight: !notifCenter.isCardOpen ? 0
                 : (notifCenter.showAllNotifications ? Theme.cardHeaderHeight + 40 : 20)
             readonly property real emptyHeight: (notifCenter.showAllNotifications && notifCenter.activeCount === 0) ? emptyState.implicitHeight : 0
@@ -197,14 +182,12 @@ Item {
                 }
             }
 
-            // ── The Unified Card Inside Base Container ──────────────────
             BaseCard {
                 id: card
                 anchors.fill: parent
                 anchors.margins: 10
 
-                // Keep the card chrome/background visible while closing so notifications
-                // don't jump up when unhovering.
+                // Keep card background visible during close so notifications do not jump.
                 property bool showCenterChrome: notifCenter.showAllNotifications
                 Connections {
                     target: notifCenter
@@ -249,7 +232,6 @@ Item {
                         z: -1
                     },
 
-                    // Centered default title "Notifications"
                     Text {
                         id: notifTitle
                         anchors.centerIn: parent
@@ -276,7 +258,6 @@ Item {
                         spacing: 8
 
 
-                        // Title when volume controls are expanded
                         Text {
                             id: volumeTitle
                             text: "Volume"
@@ -296,12 +277,10 @@ Item {
                             }
                         }
 
-                        // Spacer pushing action controls to the right
                         Item {
                             Layout.fillWidth: true
                         }
 
-                        // Inline sliding volume editor
                         Item {
                             id: volEditorContainer
                             clip: true
@@ -329,7 +308,6 @@ Item {
                                 anchors.fill: parent
                                 spacing: 6
 
-                                // Button to toggle mute
                                 HeaderButton {
                                     id: volMuteBtn
                                     icon: SharedState.muted ? "󰖁" : "󰕾"
@@ -363,7 +341,6 @@ Item {
                             }
                         }
 
-                        // Button to toggle volume control expansion
                         HeaderButton {
                             id: volToggleBtn
                             icon: !card.volExpanded ? (SharedState.muted ? "󰖁" : "󰕾") : ""
@@ -392,7 +369,6 @@ Item {
                     }
                 }
 
-                // ── Main Content Area ───────────────────────────────────
                 Item {
                     id: mainContentArea
                     anchors.top: card.headerBar.bottom
@@ -407,7 +383,6 @@ Item {
                         maskSource: contentMask
                     }
 
-                    // ── Empty State ─────────────────────────────────────
                     Item {
                         id: emptyState
                         opacity: (notifCenter.showAllNotifications && notifCenter.activeCount === 0) ? 1.0 : 0.0
@@ -442,7 +417,6 @@ Item {
                         }
                     }
 
-                    // ── Notifications List ──────────────────────────────
                     Flickable {
                         id: notifFlickable
                         visible: notifCenter.totalCount > 0
@@ -476,7 +450,6 @@ Item {
         }
     }
 
-    // ── Corner Hotspot / Trigger ────────────────────────────────────────
     Item {
         id: cornerTrigger
         anchors.bottom: parent.bottom
@@ -496,7 +469,6 @@ Item {
         }
     }
 
-    // ── Single Notification Toast Component ─────────────────────────────
     component NotificationToast: ModuleButton {
         id: toastRow
 
@@ -527,15 +499,14 @@ Item {
         readonly property int minCol0Height: (cachedImage !== "" ? 74 : 40)
         implicitHeight: Math.max(contentGrid.implicitHeight + 20, minCol0Height + 20)
 
-        // 0..1: how much of the toast is currently shown
+        // Visible fraction (0..1).
         readonly property real shownFraction: implicitHeight > 0 ? Math.min(1, height / implicitHeight) : 0
 
-        // Toasts start collapsed so that new ones grow in instead of popping in.
+        // Start collapsed so new toasts grow in.
         property bool ready: false
         Component.onCompleted: Qt.callLater(() => toastRow.ready = true)
 
-        // The toast height is the animation source for the whole card: the group,
-        // the list and the container all just follow it.
+        // Toast height drives group, list, and container heights.
         height: (shouldBeVisible && ready) ? implicitHeight : 0
         visible: height > 0
         opacity: (shouldBeVisible && ready) ? 1.0 : 0.0
@@ -580,7 +551,6 @@ Item {
             toastRow.dismiss()
         }
 
-        // Time, locked to the top-right corner of the toast
         Text {
             id: timeText
             z: 1
@@ -604,7 +574,6 @@ Item {
             rowSpacing: 8
             columnSpacing: 10
 
-            // [Row 0, Col 0] Media: big sent image with small app icon overlapping bottom-right
             Item {
                 id: mediaItem
                 Layout.row: 0
@@ -619,7 +588,6 @@ Item {
                 Layout.preferredWidth: mainSize + (hasImage ? 6 : 0)
                 Layout.preferredHeight: mainSize + (hasImage ? 6 : 0)
 
-                // Sent image (large, top-left corner)
                 Item {
                     id: sentImageBox
                     visible: mediaItem.hasImage
@@ -678,8 +646,6 @@ Item {
                     }
                 }
 
-                // App icon (small badge overlapping the image's bottom-right corner;
-                // standalone and larger when there is no image)
                 Item {
                     id: appIconBox
                     visible: mediaItem.hasAppIcon || !mediaItem.hasImage
@@ -688,7 +654,7 @@ Item {
                     x: mediaItem.hasImage ? parent.width - width : 0
                     y: mediaItem.hasImage ? parent.height - height : 0
 
-                    // soft backing so the badge separates from the image
+                    // Backing separates badge from sent image.
                     Rectangle {
                         visible: mediaItem.hasImage
                         anchors.fill: parent
@@ -732,7 +698,6 @@ Item {
                 }
             }
 
-            // [Row 0, Col 1] Title (summary), centered next to the image
             ColumnLayout {
                 Layout.row: 0
                 Layout.column: 1
@@ -740,7 +705,6 @@ Item {
                 Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
                 spacing: 3
 
-                // Summary
                 Text {
                     visible: toastRow.notif && text !== ""
                     text: toastRow.notif ? toastRow.notif.summary : ""
@@ -757,7 +721,6 @@ Item {
                 }
             }
 
-            // [Row 1] Body: spans full width so it flows under the image
             ColumnLayout {
                 Layout.row: 1
                 Layout.column: 0
@@ -766,7 +729,6 @@ Item {
                 Layout.alignment: Qt.AlignLeft | Qt.AlignTop
                 spacing: 5
 
-                // Body
                 Text {
                     id: bodyText
                     visible: toastRow.notif && text !== ""
@@ -789,7 +751,6 @@ Item {
                     }
                 }
 
-                // Show More / Less
                 ModuleButton {
                     variant: "neutral"
                     visible: bodyText.visible && (bodyText.truncated || bodyText.maximumLineCount > 5)
@@ -809,7 +770,6 @@ Item {
                 }
             }
 
-            // [Row 1] Actions
             Flickable {
                 id: actionFlickable
                 Layout.row: 2
@@ -845,7 +805,6 @@ Item {
                 }
             }
 
-            // [Row 2] Inline Reply
             ModuleButton {
                 id: inlineReplyRow
                 Layout.row: 3
@@ -898,7 +857,6 @@ Item {
 
         }
 
-        // Border Trace Timeout Indicator (0px layout height, smoothly unwinds clockwise)
         BorderProgressIndicator {
             id: notifTimerBorder
             anchors.fill: parent
@@ -992,17 +950,12 @@ Item {
         }
     }
 
-    // ── App Group (header + stacked/expanded notifications) ─────────────
-    // Height = header slot + toast column + peek slot. All three are animated
-    // (toast heights by the toasts themselves), so expanding/collapsing a group
-    // is one motion that the list and the container simply follow.
     component NotificationGroup: Item {
         id: grp
 
         required property string appName
         readonly property bool expanded: SharedState.isGroupExpanded(grp.appName)
 
-        // This app's notifications, newest first (kept in sync with the shared list)
         ListModel { id: appNotifsModel }
         property var newest: null
 
@@ -1051,7 +1004,7 @@ Item {
         readonly property int toastMargin: groupCard.frameWidth + innerPad
         readonly property alias cardRadius: groupCard.radius
 
-        // 0..1: how much of this group is currently shown (driven by its active/visible toasts)
+        // Visible fraction (0..1) driven by active toasts.
         readonly property real groupFraction: {
             var maxF = 0
             for (var i = 0; i < toastsRepeater.count; ++i) {
@@ -1084,7 +1037,6 @@ Item {
 
         readonly property real toastsHeight: Math.max(0, toastsCol.implicitHeight - toastGap * groupFraction)
         readonly property real bodyHeight: headerSlot + toastsHeight + peekSlot + cardBottomPad
-        // body plus this group's own scaled gap (see notifCenter.itemGap)
         height: bodyHeight + notifCenter.itemGap * groupFraction
         visible: height > 0
         clip: false
@@ -1099,7 +1051,6 @@ Item {
         }
         readonly property color appAccent: Theme.hashedAccent(grp.appName)
 
-        // ── Group Card (BaseCard enveloping app header + notifications) ──
         BaseCard {
             id: groupCard
             width: parent.width
@@ -1165,7 +1116,6 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                     }
 
-                    // Count badge
                     Rectangle {
                         Layout.alignment: Qt.AlignVCenter
                         Layout.preferredHeight: 18
@@ -1208,14 +1158,12 @@ Item {
                 }
             ]
 
-            // ── Group Content Area ──────────────────────────────────────
             Item {
                 id: groupContent
                 y: grp.headerSlot
                 width: parent.width
                 height: grp.toastsHeight + grp.peekSlot + grp.cardBottomPad
 
-                // ── Stack Peek (shown when collapsed) ───────────────────
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: grp.toastsHeight + 2
@@ -1234,7 +1182,6 @@ Item {
                     }
                 }
 
-                // ── Cards Column ────────────────────────────────────────
                 Column {
                     id: toastsCol
                     anchors.left: parent.left
@@ -1246,8 +1193,6 @@ Item {
                     Repeater {
                         id: toastsRepeater
                         model: appNotifsModel
-                        // The 5px gap below each toast scales with the toast's own
-                        // height, so lists grow/shrink without any hard layout steps.
                         delegate: Item {
                             id: slot
                             required property var notifData

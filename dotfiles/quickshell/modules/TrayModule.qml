@@ -14,7 +14,7 @@ ExpandableModule {
     collapseOnHoverExit: openMenus === 0
     onRawHoveredChanged: if (rawHovered && !expanded) expanded = true
 
-    // This MUST be assigned when you create the component in your main file
+    // Assign parentWindow to anchor tray menus to the host window.
     property var parentWindow: null
     shrinkEnabled: false
     
@@ -22,7 +22,6 @@ ExpandableModule {
     
     expandedHeight: trayCard.implicitHeight + Theme.moduleHeight + Theme.pillExpandedMargin * 2
 
-    // Overlay dropdown setup
     expandedDropdownWidth: Math.max(topRow.implicitWidth, trayCard.implicitWidth + Theme.pillExpandedMargin * 2)
     dropdownAlignment: "center"
 
@@ -62,7 +61,6 @@ ExpandableModule {
         }
     }
 
-    // Tray items — revealed in the overlay below the header
     BaseCard {
         id: trayCard
         parent: root.overlay
@@ -76,7 +74,6 @@ ExpandableModule {
         implicitWidth: trayColumn.implicitWidth + 12
         implicitHeight: trayColumn.implicitHeight + 12
 
-        // Visible when expanded or animating close (clipped)
         visible: root.contentVisible && trayColumn.implicitHeight > 0
         opacity: root.contentOpacity
 
@@ -128,15 +125,12 @@ ExpandableModule {
                         smooth: true
                     }
 
-                    // 1. Define the Menu Anchor
                     QsMenuAnchor {
                         id: menuAnchor
                         menu: modelData.menu
                         
-                        // Use explicit parentWindow if provided, otherwise resolve from Window attached property
                         anchor.window: root.parentWindow ?? root.Window.window 
                         
-                        // Width and height can be bound directly
                         anchor.rect.width: trayItemDelegate.width
                         anchor.rect.height: trayItemDelegate.height
 
@@ -153,7 +147,6 @@ ExpandableModule {
                         }
                     }
 
-                    // 2. Trigger the anchor to open
                     hovered: trayMouse.containsMouse
 
                     MouseArea {
@@ -170,7 +163,7 @@ ExpandableModule {
                             if (mouse.button === Qt.RightButton) {
                                 var win = root.parentWindow ?? root.Window.window
                                 if (modelData.hasMenu && win !== null) {
-                                    // Map the icon's local coordinates to the main scene (window)
+                                    // Map icon local coordinates to window scene coordinates.
                                     let mapped = trayItemDelegate.mapToItem(null, 0, 30)
                                     menuAnchor.anchor.rect.x = mapped.x
                                     menuAnchor.anchor.rect.y = mapped.y

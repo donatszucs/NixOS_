@@ -1,4 +1,3 @@
-// Virtual Keyboard button
 import Quickshell.Io
 import QtQuick
 
@@ -53,7 +52,7 @@ PillBarButton {
 
     onClicked: {
         if (SharedState.vramSavingMode) return;
-        virtualKbrd.active = !virtualKbrd.active; // Toggle the state
+        virtualKbrd.active = !virtualKbrd.active;
         
         if (virtualKbrd.active) {
             startProc.running = true;

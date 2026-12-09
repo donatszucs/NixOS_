@@ -1,4 +1,3 @@
-// Workspaces — uses Hyprland IPC via Quickshell.Hyprland
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
@@ -19,7 +18,6 @@ ModuleButton {
     signal requestPreview(var windowData, var globalPos)
     signal dismissPreview(string address)
 
-    // ── Shadow configuration ─────────────────────────────────────────
     property bool shadowEnabled: true
     property real shadowBlur: 1.0
     property real shadowVerticalOffset: 3
@@ -152,7 +150,6 @@ ModuleButton {
         }
     }
 
-    // Only workspaces whose monitor name matches this bar's screen
     readonly property var monitorWorkspaces: {
         var all = Hyprland.workspaces.values
         var out = []
@@ -171,7 +168,6 @@ ModuleButton {
                     }
                 }
                 
-                // Only visible when open/active
                 if (!isActiveSpecial) {
                     continue;
                 }
@@ -574,11 +570,9 @@ ModuleButton {
                     if (addr.indexOf("0x") === 0) addr = addr.substring(2);
                     var winSelector = "address:0x" + addr;
 
-                    // 1. Check if dropped on any workspace button (in activeWorkspaces or otherWorkspaces)
                     var targetBtn = root.findDropWorkspaceButton(iconCenterInWindow);
                     if (targetBtn) {
                         if (targetBtn === workspaceBtn) {
-                            // Dropped on itself - do nothing
                         } else if (targetBtn.isEmptyWorkspace) {
                             var emptyMon = targetBtn.isOtherWorkspace && targetBtn.modelData && targetBtn.modelData.monitor 
                                            ? targetBtn.modelData.monitor.name : root.screenName;
@@ -592,7 +586,6 @@ ModuleButton {
                             Hyprland.dispatch("hl.dsp.window.move({ workspace = '" + targetWsId + "', window = '" + winSelector + "', follow = false })");
                         }
                     } else {
-                        // 2. Check if dropped on the desktop (current monitor or other monitor)
                         var originMon = null;
                         var mons = Hyprland.monitors.values;
                         for (var i = 0; i < mons.length; i++) {

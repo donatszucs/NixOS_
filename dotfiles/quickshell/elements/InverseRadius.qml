@@ -5,8 +5,7 @@ Item {
     id: root
     property bool expandingV: true
     property bool expandingH: true
-    // Optional proportional mode: set sideAxis ("horizontal" | "vertical") and sideLength
-    // to automatically derive asymmetric arms and per-axis smooth tolerances from Theme.
+    // Proportional mode: set sideAxis ("horizontal" | "vertical") and sideLength to derive arms from Theme.
     property string sideAxis: ""
     property real sideLength: 0
     property real sideMaxLength: -1
@@ -24,22 +23,17 @@ Item {
         ? Theme.inverseRadiusSide(sideLength, sideMaxLength, minRadius)
         : (_isProportionalH ? Theme.inverseRadiusBase(sideLength, minRadius) : size)
     property int animationDuration: Theme.verticalDuration
-    // Set false to disable the built-in Behavior so width/height can be bound externally
+    // Set false to bind width/height externally without built-in animation.
     property bool animated: true
     implicitWidth: expandingH ? sizeH : 0
     implicitHeight: expandingV ? sizeV : 0
 
     property color color: Theme.palette("dark").base
-    // Where is the solid corner located within this block?
-    // "topLeft": solid at (0,0). Empty circle at (width, height)
-    // "topRight": solid at (width,0). Empty circle at (0, height)
-    // "bottomLeft": solid at (0,height). Empty circle at (width, 0)
-    // "bottomRight": solid at (width,height). Empty circle at (0, 0)
+    // Solid corner position: "topLeft" | "topRight" | "bottomLeft" | "bottomRight".
     property string cornerPosition: "topLeft"
 
-    // Use a continuous bezier curve instead of a circular/elliptical quarter-arc
     property bool smoothCurve: _isProportional
-    // Values closer to 0 make the corner "sharper" but perfectly smooth. 0.15 is roughly Apple's continuous corner. Theme.bezierCircleK matches a circular arc.
+    // 0.15 approximates a continuous corner; Theme.bezierCircleK matches a circular arc.
     property real smoothTolerance: 0.15
     property real smoothToleranceH: _isProportionalH
         ? Theme.inverseRadiusSmoothTolerance(sizeH, minRadius)
@@ -48,10 +42,8 @@ Item {
         ? Theme.inverseRadiusSmoothTolerance(sizeV, minRadius)
         : (_isProportionalH ? Theme.inverseRadiusBaseTolerance(sizeV, sizeH) : smoothTolerance)
 
-    // Round the outer corner (the sharp vertex)
     property real outerRadius: 0
 
-    // GPU-accelerated inverse corner fillet (no CPU Canvas repaints)
     Shape {
         id: _shape
         anchors.fill: parent
@@ -67,7 +59,6 @@ Item {
         readonly property real cH: Math.max(0, Math.min(1, root.smoothCurve ? root.smoothToleranceH : ik))
         readonly property real cV: Math.max(0, Math.min(1, root.smoothCurve ? root.smoothToleranceV : ik))
 
-        // Solid outer vertex and arm endpoints
         readonly property real vx: isRight ? width : 0
         readonly property real vy: isBottom ? height : 0
         readonly property real hx: isRight ? 0 : width
@@ -85,13 +76,11 @@ Item {
             startX: _shape.vx + _shape.dx * _shape.orx
             startY: _shape.vy
 
-            // Horizontal edge to arm tip
             PathLine {
                 x: _shape.hx
                 y: _shape.vy
             }
 
-            // Concave inverse-radius curve from horizontal tip to vertical tip
             PathCubic {
                 control1X: _shape.vx + (_shape.hx - _shape.vx) * _shape.cH
                 control1Y: _shape.vy
@@ -101,13 +90,11 @@ Item {
                 y: _shape.ty
             }
 
-            // Vertical edge back toward outer vertex
             PathLine {
                 x: _shape.vx
                 y: _shape.vy + _shape.dy * _shape.ory
             }
 
-            // Optional rounded outer vertex (collapses to vertex when outerRadius == 0)
             PathCubic {
                 control1X: _shape.vx
                 control1Y: _shape.vy + _shape.dy * _shape.ory * _shape.ik

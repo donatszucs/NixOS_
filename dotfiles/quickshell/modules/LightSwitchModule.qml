@@ -1,4 +1,3 @@
-// Tapo Light Switch — toggles on/off, scroll for brightness, expand for colour wheel
 import QtQuick
 import QtQuick.Layouts
 
@@ -38,7 +37,6 @@ ExpandableModule {
     }
 
     dropdownContent: [
-        // ── Brightness Card with Slider ──────────────────────────
         BaseCard {
             id: brightnessCard
             Layout.fillWidth: true
@@ -92,13 +90,11 @@ ExpandableModule {
             }
         },
 
-        // Colour wheel
         BaseCard {
             id: colorCard
             Layout.fillWidth: true
             implicitHeight: 140
 
-            // ── Colour wheel ────────────────────────────────────────────
             Item {
                 id: colorWheelArea
                 width: 130
@@ -189,7 +185,6 @@ ExpandableModule {
                 }
             }
 
-            // ── Reset button overlaid on the right ──────────
             ModuleButton {
                 id: resetButton
                 anchors.right: parent.right

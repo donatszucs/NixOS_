@@ -8,9 +8,6 @@ import Quickshell.Services.Notifications as Notif
 Item {
     id: root
 
-    // ==========================================
-    // VRAM Saving Mode
-    // ==========================================
     property bool vramSavingMode: false
     property bool _restoreHyprpaperOnExit: false
 
@@ -84,9 +81,6 @@ Item {
         }
     }
 
-    // ==========================================
-    // Module Mutex (Only one module open at a time)
-    // ==========================================
     property var activeModule: null
 
     function setActiveModule(mod) {
@@ -132,9 +126,6 @@ Item {
         }
     }
     
-    // ==========================================
-    // Light Switch State
-    // ==========================================
     property bool lightAvailable: false
     property bool lightActive: true
     property string lightVariant: "light"
@@ -332,9 +323,6 @@ Item {
     property bool muted: false
     property double notifVolume: 0.2
 
-    // ==========================================
-    // Night Light (wlsunset) State
-    // ==========================================
     property bool nightLightActive: false
 
     function toggleNightLight() {
@@ -366,18 +354,13 @@ Item {
         }
     }
 
-    // ==========================================
-    // Notification State
-    // ==========================================
-    // Every notification, newest (or most recently updated) first.
+    // Notifications ordered newest first.
     ListModel { id: orderedNotifications }
     property alias notificationsModel: orderedNotifications
 
-    // One row per app, ordered by the app's most recent notification.
     ListModel { id: appGroupsModel }
     property alias groupsModel: appGroupsModel
 
-    // Emitted after the notification list or its per-app grouping changed.
     signal notificationListChanged()
 
     function groupKey(n) {
@@ -396,7 +379,6 @@ Item {
         return -1
     }
 
-    // Notifications of one app, in global order (newest first).
     function notificationsOf(appName) {
         var list = []
         for (var i = 0; i < orderedNotifications.count; ++i) {
@@ -406,9 +388,7 @@ Item {
         return list
     }
 
-    // Reconcile a ListModel (rows of a single `role`) with an ordered list of
-    // values using remove/move/insert only, so delegates are kept alive and
-    // can animate instead of being rebuilt.
+    // Reconcile ListModel using remove/move/insert only so delegates keep animations.
     function sameModelValue(a, b) {
         if (a === b) return true
         return !!a && !!b && a.id !== undefined && b.id !== undefined && a.id === b.id
@@ -449,8 +429,7 @@ Item {
         root.notificationListChanged()
     }
 
-    // ── Shared Group Expansion State (shared across all monitors) ──
-    // Groups are expanded unless listed here.
+    // Groups default to expanded; map stores collapsed keys only.
     property var collapsedGroups: ({})
 
     function isGroupExpanded(appName) {
@@ -468,18 +447,14 @@ Item {
         root.setGroupExpanded(appName, !root.isGroupExpanded(appName))
     }
 
-    // ── Active Toast Tracking (shared across all monitors) ──────────
-    // notification key -> { startAt: ms, expireAt: ms, duration: ms, rev: int }
-    // (expireAt === 0 && duration === 0 means persistent / stays until dismissed)
+    // Key -> { startAt, expireAt, duration, rev }; expireAt=0 && duration=0 means persistent.
     property var activeToasts: ({})
     property int _toastRevCounter: 0
     readonly property bool hasActiveToasts: Object.keys(root.activeToasts).length > 0
 
     function getToastTimeout(n) {
         if (!n || n.urgency === Notif.NotificationUrgency.Critical) return 0
-        // Quickshell currently passes D-Bus expire_timeout through as raw ms
-        // despite its docs claiming seconds; treat small values (< 100) as seconds
-        // in case a future release switches units.
+        // Quickshell passes expire_timeout as ms; treat values < 100 as seconds.
         if (n.expireTimeout > 0) {
             return Math.round(n.expireTimeout < 100 ? n.expireTimeout * 1000 : n.expireTimeout)
         }
@@ -520,7 +495,6 @@ Item {
         root.activeToasts = copy
     }
 
-    // Expires toasts; only runs while at least one toast has a timeout.
     Timer {
         id: toastTicker
         interval: 50
@@ -544,8 +518,7 @@ Item {
         }
     }
 
-    // ── Dismissing Animation Tracking (shared across all monitors) ──
-    // notification key -> removal timestamp in ms
+    // Key -> removal timestamp in ms.
     property var dismissingNotifs: ({})
 
     function isNotificationDismissing(n) {
@@ -687,9 +660,6 @@ Item {
         }
     }
 
-    // ==========================================
-    // Weather State
-    // ==========================================
     property real weatherTemperature: 0
     property string weatherIcon: "󰖐"
     property string weatherDesc: "…"
@@ -738,7 +708,6 @@ Item {
             root.weatherIcon = root.wmoIcon(wmo, root.weatherIsDay)
             root.weatherDesc = root.wmoDesc(wmo)
 
-            // Parse hourly
             var h = data.hourly
             if (h && h.time && h.temperature_2m && h.weather_code && h.is_day) {
                 var hData = []
@@ -767,7 +736,6 @@ Item {
                 root.weatherHourlyForecast = hData
             }
 
-            // Parse daily
             var d = data.daily
             if (d && d.time && d.temperature_2m_max && d.temperature_2m_min && d.weather_code) {
                 var dData = []
@@ -793,11 +761,10 @@ Item {
         }
     }
 
-    // Single unified weather timer: updates relative time display every 30s
-    // and triggers a background fetch if 10 minutes have elapsed
+    // Updates relative time every 30s and refreshes weather every 10m.
     Timer {
         id: weatherTimer
-        interval: 30000   // 30 seconds
+        interval: 30000
         running: true
         repeat: true
         onTriggered: {
@@ -919,9 +886,6 @@ Item {
         return "Unknown"
     }
 
-    // ==========================================
-    // Calendar State
-    // ==========================================
     property var calendarEventsByDate: ({})
     property var calendarEventColorsByDate: ({})
     property var calendars: []
@@ -953,7 +917,7 @@ Item {
 
     Timer {
         id: calendarRefreshTimer
-        interval: 900000 // 15 mins
+        interval: 900000
         running: true
         repeat: true
         onTriggered: root.fetchCalendar()

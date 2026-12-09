@@ -1,4 +1,3 @@
-// Now Playing module — title + hover-to-reveal controls, scrubber & multi-player carousel
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -19,12 +18,10 @@ ExpandableModule {
     property string defaultPlayerIcon: "󰎆"
     property string defaultPlayerIconSource: ""
 
-    // hasPlayer reflects if a valid player exists
     property bool hasPlayer: currentPlayer !== null
-    // isPlaying retained for compatibility with ExpandableModule & Bar
+    // Retained for ExpandableModule and Bar compatibility.
     property bool isPlaying: hasPlayer
 
-    // Optimistic playback state for instant 0ms user feedback
     property bool _optimisticPlaying: false
     property bool _hasOptimisticPlaying: false
     readonly property bool isMediaPlaying: _hasOptimisticPlaying
@@ -51,15 +48,13 @@ ExpandableModule {
     property int playerCount: 0
     property var playersList: []
 
-    // Guard flag to prevent carousel ↔ player feedback loops
+    // Prevent carousel and player sync feedback loops.
     property bool _syncingCarousel: false
 
-    // Timeline / Scrubbing
     property real currentPosition: 0
     property real trackLength: 0
     property bool scrubbing: false
 
-    // ── Derived capability flags (avoid repeating long expressions) ──
     readonly property bool canPrev: currentPlayer && currentPlayer.canGoPrevious !== false
     readonly property bool canNext: currentPlayer && currentPlayer.canGoNext !== false
     readonly property bool canSeek: currentPlayer && (currentPlayer.canSeek || currentPlayer.positionSupported) && trackLength > 0
@@ -159,7 +154,6 @@ ExpandableModule {
         }
     }
 
-    // ── Helper: time formatter (seconds -> [[y:]d:]h:mm:ss) ───────
     function formatTime(seconds, forceHours, forceDays) {
         if (isNaN(seconds) || seconds === undefined || seconds === null || seconds < 0) {
             if (forceDays) return "0d 00:00:00"
@@ -194,7 +188,6 @@ ExpandableModule {
         return mins + ":" + pad2(secs)
     }
 
-    // ── Helper: player icon resolver (dynamic from MPRIS API & theme) ──
     function getPlayerIconSource(player) {
         if (!player) return defaultPlayerIconSource
 
@@ -235,7 +228,6 @@ ExpandableModule {
         return getPlayerIconSource(player) !== "" ? "" : defaultPlayerIcon
     }
 
-    // ── Helper: player display name ─────────────────────────────
     function getPlayerName(player) {
         if (!player) return ""
         var id = player.identity || player.desktopEntry || "Media"
@@ -245,7 +237,6 @@ ExpandableModule {
         return id
     }
 
-    // ── Helper: reset to idle state ──────────────────────────────
     function resetState() {
         currentPlayer = null
         manualPlayerOverride = null
@@ -261,7 +252,6 @@ ExpandableModule {
         _hasOptimisticPlaying = false
     }
 
-    // ── Helper: sync UI from currentPlayer ──────────────────────
     function updateFromPlayer() {
         if (!currentPlayer) {
             resetState()
@@ -278,19 +268,16 @@ ExpandableModule {
         }
     }
 
-    // ── Core: pick & sync the active player ─────────────────────
     function pickPlayer() {
         if (!Mpris || !Mpris.players) { resetState(); return }
 
-        // Collect live players
         var raw = []
         for (var i = 0; i < Mpris.players.values.length; i++) {
             var p = Mpris.players.values[i]
             if (p) raw.push(p)
         }
 
-        // Filter out phantom/ghost MPRIS instances (bare duplicates of real players).
-        // First, collect titles from "real" players (those with art or artist metadata).
+        // Collect titles from players with art or artist metadata to filter bare duplicates.
         var realTitles = []
         for (var ri = 0; ri < raw.length; ri++) {
             if (raw[ri].trackArtUrl || (raw[ri].trackArtist || "").trim())
@@ -300,12 +287,10 @@ ExpandableModule {
         var players = []
         for (var fi = 0; fi < raw.length; fi++) {
             var fp = raw[fi]
-            // Keep players that have metadata (art or artist)
             if (fp.trackArtUrl || (fp.trackArtist || "").trim()) {
                 players.push(fp)
                 continue
             }
-            // For bare players, check if their title overlaps a real player's title
             var fTitle = (fp.trackTitle || "").trim()
             var dominated = false
             if (fTitle) {
@@ -328,7 +313,6 @@ ExpandableModule {
         }
         playerCount = players.length
 
-        // Validate manual override still exists
         if (manualPlayerOverride) {
             var found = false
             for (var j = 0; j < players.length; j++) {
@@ -337,7 +321,7 @@ ExpandableModule {
             if (!found) manualPlayerOverride = null
         }
 
-        // Pick: manual override > first playing > first in list
+        // Priority: manual override > first playing > first listed.
         var pick = null
         if (manualPlayerOverride) {
             pick = manualPlayerOverride
@@ -352,7 +336,6 @@ ExpandableModule {
         _updateCachedAspect()
         updateFromPlayer()
 
-        // Sync carousel index to match the picked player
         if (playersList.length > 0) {
             _syncingCarousel = true
             for (var ci = 0; ci < playersList.length; ci++) {
@@ -365,7 +348,6 @@ ExpandableModule {
         }
     }
 
-    // Shallow identity comparison of two player arrays
     function playersListEqual(a, b) {
         if (!a || !b) return false
         if (a.length !== b.length) return false
@@ -375,10 +357,8 @@ ExpandableModule {
         return true
     }
 
-    // ── Actions ─────────────────────────────────────────────────
     function doTogglePlay() {
         if (!currentPlayer) return
-        // Instant optimistic feedback (0ms latency)
         var willPlay = !isMediaPlaying
         _hasOptimisticPlaying = true
         _optimisticPlaying = willPlay
@@ -417,8 +397,6 @@ ExpandableModule {
         }
     }
 
-    // ── Instant Reactive D-Bus Signals ──────────────────────────
-    // Detect player connect/disconnect immediately
     Connections {
         target: Mpris.players
         function onValuesChanged() {
@@ -426,7 +404,6 @@ ExpandableModule {
         }
     }
 
-    // Detect currentPlayer state changes immediately
     Connections {
         target: nowPlayingModule.currentPlayer
         function onIsPlayingChanged() { nowPlayingModule.updateFromPlayer() }
@@ -447,7 +424,6 @@ ExpandableModule {
         }
     }
 
-    // Position updater: active whenever playing (updates scrubber & collapsed progress pill)
     Timer {
         id: positionTimer
         interval: 350
@@ -460,7 +436,7 @@ ExpandableModule {
         }
     }
 
-    // Fallback polling (1000ms) for external players that don't emit property signals
+    // Fallback poll for players that do not emit D-Bus property signals.
     Timer {
         interval: 1000
         running: !SharedState.vramSavingMode
@@ -479,11 +455,6 @@ ExpandableModule {
 
     Component.onCompleted: pickPlayer()
 
-    // ══════════════════════════════════════════════════════════════
-    //  UI
-    // ══════════════════════════════════════════════════════════════
-
-    // Reusable placeholder for sources with no album art
     Component {
         id: artPlaceholder
         Rectangle {
@@ -501,7 +472,6 @@ ExpandableModule {
     }
 
 
-    // ── Collapsed Pill Border Progress Indicator ──────────────────
     pillContent: BorderProgressIndicator {
         id: collapsedProgressBorder
         anchors.fill: parent
@@ -525,7 +495,6 @@ ExpandableModule {
         bottomRightRadius: nowPlayingModule.headerPill.pill.bottomRightRadius
     }
 
-    // ── Header Content (Icon + Track Title, always visible in headerPill) ──
     RowLayout {
         id: collapsedRow
         parent: nowPlayingModule
@@ -613,7 +582,6 @@ ExpandableModule {
         }
     }
 
-    // ── Expanded card / aspect-preserving art / overlaid controls ──
     dropdownContent: [
         BaseCard {
             id: carouselPanel
@@ -629,7 +597,6 @@ ExpandableModule {
                         anchors.rightMargin: 12
                         spacing: 6
 
-                        // Previous Button
                         ModuleButton {
                             id: prevBtn
                             variant: "dark"
@@ -650,7 +617,6 @@ ExpandableModule {
                             onClicked: nowPlayingModule.doPrevious()
                         }
 
-                        // Next Button
                         ModuleButton {
                             id: nextBtn
                             variant: "dark"
@@ -697,7 +663,6 @@ ExpandableModule {
                     }
                 ]
 
-                // Artwork stage below headerBar (thumbnail is beneath the controls)
                 Item {
                     id: artStage
                     anchors.top: carouselPanel.headerBar.bottom
@@ -775,7 +740,7 @@ ExpandableModule {
                                 NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutCubic }
                             }
 
-                            // Soft SDF alpha mask matching card's rounded bottom corners
+                            // Soft SDF alpha mask for card bottom corners.
                             Item {
                                 id: delegateMask
                                 anchors.fill: delegateImgContainer
@@ -840,7 +805,6 @@ ExpandableModule {
                                     }
                                 }
 
-                                // Smooth dark fade at top of artwork behind the controls
                                 Rectangle {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
@@ -873,7 +837,6 @@ ExpandableModule {
                     }
                 }
 
-                // Playback & seeker controls overlaid ON TOP OF the thumbnail
                 Item {
                     id: controlsOverlay
                     anchors.top: carouselPanel.headerBar.bottom
@@ -882,7 +845,6 @@ ExpandableModule {
                     anchors.bottom: parent.bottom
                     z: 20
 
-                    // Middle Controls: Play/Pause + Clean Pill Seeker & Timestamps
                     RowLayout {
                         id: middleControls
                         anchors.top: parent.top
@@ -894,7 +856,6 @@ ExpandableModule {
                         height: 56
                         spacing: 10
 
-                        // Play / Pause Button (standard "light" / "neutral" module palette, borderless, high opacity)
                         ModuleButton {
                             id: playPauseBtn
                             variant: nowPlayingModule.isMediaPlaying ? "light" : "neutral"
@@ -926,20 +887,17 @@ ExpandableModule {
                             label: nowPlayingModule.playPauseIcon
                             onClicked: nowPlayingModule.doTogglePlay()
 
-                            // Right-click to stop
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
                                 onTapped: nowPlayingModule.doStop()
                             }
                         }
 
-                        // Right Column: Seeker Track (top) and Timestamps (bottom)
                         ColumnLayout {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
                             spacing: 2
 
-                            // Seeker Track (borderless pill bar with smooth hover height expansion)
                             Item {
                                 id: seekTrack
                                 Layout.fillWidth: true
@@ -1042,7 +1000,6 @@ ExpandableModule {
                                 }
                             }
 
-                            // Timestamps below the beginning and end of the seeker track
                             Item {
                                 id: timestampRow
                                 Layout.fillWidth: true
@@ -1099,7 +1056,6 @@ ExpandableModule {
                         }
                     }
 
-                    // Carousel Pagination Dots (clean, borderless)
                     Item {
                         id: carouselIndicators
                         anchors.top: middleControls.bottom

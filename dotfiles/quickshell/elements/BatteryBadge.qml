@@ -1,13 +1,11 @@
-// Reusable themed battery badge showing level-aware icon and percentage
 import QtQuick
 
 Item {
     id: root
 
-    // ── Data properties ───────────────────────────────────────────────
     property real percent: -1
     property bool charging: false
-    property bool isFraction: false // if true, converts 0.0-1.0 to 0-100
+    property bool isFraction: false // Convert 0.0-1.0 input to 0-100.
 
     readonly property int normalizedPercent: {
         if (percent < 0) return -1;
@@ -15,7 +13,6 @@ Item {
         return Math.round(percent);
     }
 
-    // ── Visual configuration ──────────────────────────────────────────
     property int badgeHeight: 20
     property real badgePaddingH: 7
     property int spacing: 4
@@ -37,7 +34,6 @@ Item {
     property int iconSize: Math.max(10, Math.round(badgeHeight * 0.55))
     property int textSize: Math.max(9, Math.round(badgeHeight * 0.6))
 
-    // ── Interaction ───────────────────────────────────────────────────
     property bool clickable: true
     property int cursorShape: Qt.PointingHandCursor
     property bool hovered: mouseArea.containsMouse || rootHover.hovered
@@ -45,7 +41,6 @@ Item {
 
     signal clicked()
 
-    // ── Sizing ────────────────────────────────────────────────────────
     implicitHeight: badgeHeight
     implicitWidth: Math.round(contentRow.implicitWidth + (badgePaddingH * 2))
     height: implicitHeight

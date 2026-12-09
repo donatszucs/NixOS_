@@ -20,7 +20,6 @@ Rectangle {
     color: "transparent"
     clip: true
     
-    // Animate width for side sliding!
     implicitWidth: expanded ? targetWidth : 0
     Behavior on implicitWidth { NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutQuint } }
     
@@ -71,7 +70,6 @@ Rectangle {
 
             clip: true
 
-            // Visible as soon as expanded or while animating
             visible: wallpaperPanel.expanded || wallpaperPanel.implicitWidth > 0
 
             BaseCard {

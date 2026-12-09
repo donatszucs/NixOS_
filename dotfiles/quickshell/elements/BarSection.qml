@@ -81,7 +81,7 @@ Item {
 
     Component.onCompleted: _syncChildren()
 
-    // Unified opaque-merged background layer (alpha = 1.0 shapes flattened before Theme.moduleOpacity)
+    // Flatten opaque shapes before applying Theme.moduleOpacity.
     Item {
         anchors.fill: parent
         z: 0

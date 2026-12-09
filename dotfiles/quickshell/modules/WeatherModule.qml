@@ -1,4 +1,3 @@
-// Weather module — powered by SharedState & Open-Meteo
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -32,7 +31,6 @@ ExpandableModule {
     pillVariant: "neutral"
     expandedPillLabel: "Weather"
 
-    // Collapsed content inside the base pill
     pillContent: RowLayout {
         id: weatherPillRow
         anchors.centerIn: parent
@@ -255,8 +253,7 @@ ExpandableModule {
                                         var pp1 = getPt(i + 1);
                                         var pp2 = getPt(i + 2);
                                         
-                                        // tx controls horizontal stretching (0.25 is similar to the old stepX / 2)
-                                        // ty controls vertical swooping (0 is flat plateaus, 0.25 is full swooping splines)
+                                        // tx: horizontal tension, ty: vertical spline tension.
                                         var tx = 0.25;
                                         var ty = 0.15;
                                         ctx.bezierCurveTo(
@@ -267,7 +264,6 @@ ExpandableModule {
                                     }
                                 }
 
-                                // Draw filled area
                                 ctx.beginPath();
                                 drawSpline();
                                 ctx.lineTo(sidePadding + graphWidth, height - bottomPadding + 15);
@@ -282,14 +278,12 @@ ExpandableModule {
                                 ctx.fill();
                                 ctx.globalAlpha = 1.0;
 
-                                // Draw line
                                 ctx.beginPath();
                                 drawSpline();
                                 ctx.strokeStyle = Theme.textPrimary.toString();
                                 ctx.lineWidth = 2.5;
                                 ctx.stroke();
 
-                                // Draw dots
                                 ctx.fillStyle = Theme.textPrimary.toString();
                                 for (var i = 0; i < m.length; i++) {
                                     var pt = getPt(i);
@@ -414,7 +408,6 @@ ExpandableModule {
                             }
                         }
                     
-                        // Center the selected item without wrapping
                         preferredHighlightBegin: carousel.width / 2 - 37.5
                         preferredHighlightEnd: carousel.width / 2 + 37.5
                         highlightRangeMode: ListView.StrictlyEnforceRange
@@ -444,7 +437,7 @@ ExpandableModule {
                             property real viewCenter: carousel.contentX + carousel.width / 2
                             property real centerDist: itemCenter - viewCenter
                             
-                            // Create a deadzone so 3 cards stay in full focus (centers are at 0, 90, -90)
+                            // Deadzone keeps 3 cards in full focus (centers at -90, 0, +90).
                             property real absCenterDist: Math.abs(centerDist)
                             property real outOfFocusDist: Math.max(0, absCenterDist - 90)
                             
@@ -458,7 +451,7 @@ ExpandableModule {
                                 height: 90
                                 anchors.centerIn: parent
                                 
-                                // 1.1 base scale for focus zone, plus an extra 0.1 bump for the true center card
+                                // Base 1.1 scale in focus zone plus 0.1 at center.
                                 scale: 1.1 - 0.4 * delegateRoot.absDist + Math.max(0, 1.0 - delegateRoot.absCenterDist / 90) * 0.1
                                 
                                 transform: Translate {

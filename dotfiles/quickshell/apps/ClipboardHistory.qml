@@ -42,19 +42,17 @@ Rectangle {
         }
     }
 
-    // Animate width for side sliding!
     implicitWidth: expanded ? targetWidth : 0
     Behavior on implicitWidth { NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutQuint } }
     implicitHeight: targetHeight + targetHeight / 8
 
-    // Process to fetch cliphist list
     Process {
         id: fetchCliphist
         command: ["bash", "-c", "cliphist list"]
         stdout: SplitParser {
             onRead: line => {
                 if (line.trim() !== "") {
-                    // line format: "ID\tDATA" or "ID  DATA"
+                    // Format: "ID\tDATA" or "ID  DATA".
                     var tabIndex = line.indexOf("\t");
                     if (tabIndex === -1) tabIndex = line.indexOf("  ");
                     var content = line.substring(tabIndex + 1).trim();
@@ -84,7 +82,6 @@ Rectangle {
         }
     }
 
-    // Process to decode and copy
     Timer {
         id: applyCliphistTimer
         interval: Theme.horizontalDuration * 1.5
@@ -100,7 +97,6 @@ Rectangle {
         command: ["bash", "-c", "printf '%s\\n' \"$0\" | cliphist decode | wl-copy && sleep 0.1 && wtype -M ctrl -k v -m ctrl", targetLine]
     }
 
-    // ── Public API ────────────────────────────────────────────────────────
     function applyFilter(preferredIndex) {
         var query = (typeof searchInput !== "undefined" && searchInput) ? searchInput.text : "";
         var terms = query.toLowerCase().trim().split(/\s+/).filter(function(t) { return t.length > 0; });
@@ -193,7 +189,7 @@ Rectangle {
         ]);
     }
 
-    // IPC Trigger for Super+V
+    // Keybind trigger: Super+V.
     IpcHandler {
         target: "cliphist-" + clipboardPanel.screenName
         function toggle(): void {
@@ -305,7 +301,6 @@ Rectangle {
             expandingV: clipboardPanel.expanded
         }
 
-        // ── Visual panel (slides out from the left) ───────────────────────────
         Rectangle {
             id: containerRect
             Layout.fillWidth: true
@@ -408,7 +403,6 @@ Rectangle {
                     }
                     spacing: 8
 
-                    // Search field styled like card items with left icon bay
                     ListButton {
                         id: searchBox
                         Layout.fillWidth: true
@@ -449,7 +443,6 @@ Rectangle {
 
                             onTextChanged: clipboardPanel.applyFilter(0)
 
-                            // Forward arrow keys / enter / escape / delete to the panel
                             Keys.forwardTo: [clipboardPanel]
                         }
 
@@ -578,7 +571,6 @@ Rectangle {
                                     }
 
                                     content: [
-                                        // Text entry content
                                         ColumnLayout {
                                             visible: !delegateItem.isImage
                                             Layout.fillWidth: true
@@ -607,7 +599,6 @@ Rectangle {
                                             }
                                         },
 
-                                        // Image entry content
                                         Item {
                                             id: imgWrapper
                                             visible: delegateItem.isImage

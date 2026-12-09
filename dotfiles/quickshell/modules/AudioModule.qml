@@ -1,4 +1,3 @@
-// Audio volume — PipeWire sink & source control, scroll to adjust
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
@@ -76,7 +75,7 @@ ExpandableModule {
                 var mediaClass = p["media.class"] || ""
                 var desc = (n.description && n.description.length) ? n.description : ((n.nickname && n.nickname.length) ? n.nickname : n.name)
 
-                // Skip monitor sources
+                // Skip monitor sources.
                 if (n.name && n.name.indexOf(".monitor") !== -1) continue
 
                 if (n.isSink || mediaClass === "Audio/Sink") {

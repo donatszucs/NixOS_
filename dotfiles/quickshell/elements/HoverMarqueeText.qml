@@ -4,7 +4,7 @@ import QtQuick.Layouts
 Item {
     id: root
     property string text: ""
-    property real textMaxWidth: 160 // default sensible max
+    property real textMaxWidth: 160
     property color textColor: Theme.textPrimary
     property string fontFamily: Theme.font
     property int pixelSize: Theme.fontSize
@@ -14,8 +14,6 @@ Item {
     property bool autoScroll: false
     readonly property bool isHovered: hover.hovered || forceHovered || autoScroll
     readonly property bool hovered: isHovered
-
-    // Removed maxChars! We let text elide based on pixel width correctly.
 
     implicitHeight: visibleText.implicitHeight
     implicitWidth: Math.min(visibleText.implicitWidth + 10, root.textMaxWidth)

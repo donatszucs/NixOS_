@@ -1,4 +1,3 @@
-// Connections — hovers open downward showing network + bluetooth info
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -15,18 +14,15 @@ ExpandableModule {
     cardWidth: 280
     property int textMaxWidth: cardWidth - 40
 
-    // ── State ──────────────────────────────────────────────────
     property string netIcon:     "󰈀"
     property string netName:     "..."
     property string netState:    "unknown"
     property color netColor:     Theme.textPrimary
 
-    // Bluetooth — live from Quickshell.Bluetooth
     readonly property var   btAdapter:   Bluetooth.defaultAdapter
     readonly property bool  btPowered:   btAdapter ? btAdapter.enabled : false
     readonly property var   btDevices:   btAdapter ? btAdapter.devices : null
     property color btColor:     connectionsModule.btPowered ? Theme.statusBlue : Theme.statusDisabled
-    // 1. The master boolean that controls your icon
     property bool btDevicesConnected: false
     property bool showUnpairedDevices: false
     onBtPoweredChanged: {
@@ -36,7 +32,6 @@ ExpandableModule {
         }
     }
 
-    // Bluetooth device icon helper
     function getBtDeviceIcon(iconName, isConnected, isBusy) {
         if (isBusy) return "󰑐";
         var ic = (iconName || "").toLowerCase();
@@ -49,7 +44,6 @@ ExpandableModule {
         return isConnected ? "󰂱" : "󰂯";
     }
 
-    // Bluetooth device helpers
     function pairBtDevice(addr) {
         if (!addr) return;
         if (btAdapter) {
@@ -77,7 +71,6 @@ ExpandableModule {
     function trustBtDevice(dev)   { setBtDeviceTrust(dev, true); }
     function untrustBtDevice(dev) { setBtDeviceTrust(dev, false); }
 
-    // Phone state (KDE Connect)
     property bool   phoneConnected: false
     property bool   phonePaired: false
     property string phoneDeviceId: ""
@@ -102,7 +95,6 @@ ExpandableModule {
         return "󰤯";
     }
     
-    // Mouse battery & status
     property bool   mouseBatteryAvailable: false
     property int    mouseBatteryPercent: -1
     property string mouseBatteryLabel: "Keychron M6S"
@@ -114,7 +106,6 @@ ExpandableModule {
     
     property int statusColumnWidth: 60
 
-    // 2. The function that checks if ANY device in our invisible list is connected
     function updateBtStatus() {
         let anyConnected = false;
         for (let i = 0; i < deviceTracker.count; ++i) {
@@ -127,37 +118,28 @@ ExpandableModule {
         btDevicesConnected = anyConnected;
     }
 
-
-    // 3. The exact same logic as your Repeater, but invisible
+    // Track Bluetooth device connection state changes without visual delegates.
     Instantiator {
         id: deviceTracker
         model: connectionsModule.btDevices ? connectionsModule.btDevices : []
-        
-        // QtObject is the cheapest non-visual element in QML. 
-        // It takes zero screen space.
+
         delegate: QtObject {
             required property var modelData
-            
-            // THIS is your working logic:
+
             property bool isDeviceConnected: modelData && modelData.connected === true
-            
-            // Whenever this specific device changes state, update the master boolean
+
             onIsDeviceConnectedChanged: updateBtStatus()
-            
-            // Make sure to check when devices are first added or removed
+
             Component.onCompleted: updateBtStatus()
             Component.onDestruction: updateBtStatus()
         }
     }
 
-    // 4. Your icon logic
     property string btIcon: connectionsModule.btPowered ? (btDevicesConnected ? "󰂱" : "󰂯") : "󰂲"
-    // ── Standard pill setup ──────────────────────────────────────
     pillPercent: 0
     pillVariant: "neutral"
     expandedPillLabel: "Connections"
 
-    // ── Collapsed layout metrics ───────────────────────────────
     readonly property int pillInsetH: 5
 
     readonly property bool phoneBatteryVisible: connectionsModule.phoneConnected
@@ -181,7 +163,6 @@ ExpandableModule {
         connectionsModule.currentPage = 1 - connectionsModule.currentPage
     }
 
-    // Collapsed content inside the base pill
     pillContent: Row {
         id: labelRow
         anchors.left: parent.left
@@ -232,7 +213,6 @@ ExpandableModule {
     }
 
     dropdownContent: [
-        // ── Page Switcher Pill ──────────────────────────────────────
         Rectangle {
             id: pageSwitcher
                 Layout.fillWidth: true
@@ -242,7 +222,6 @@ ExpandableModule {
                 color: Qt.rgba(0, 0, 0, 0.28)
                 clip: true
 
-                // Sliding thumb indicator
                 Rectangle {
                     id: pillThumb
                     x: connectionsModule.currentPage === 0 ? 3 : (parent.width / 2)
@@ -265,7 +244,6 @@ ExpandableModule {
                 Row {
                     anchors.fill: parent
 
-                    // Tab 0: Network
                     Item {
                         width: parent.width / 2
                         height: parent.height
@@ -306,7 +284,6 @@ ExpandableModule {
                         }
                     }
 
-                    // Tab 1: Devices
                     Item {
                         width: parent.width / 2
                         height: parent.height
@@ -349,7 +326,6 @@ ExpandableModule {
                 }
             },
 
-            // ── Network ──────────────────────────────────
             BaseCard {
                 id: netModule
                 visible: connectionsModule.contentVisible && connectionsModule.currentPage === 0
@@ -408,7 +384,6 @@ ExpandableModule {
                 }
             },
                             
-            // ── Bluetooth ──────────────────────────────────
             BaseCard {
                 id: btModule
                 visible: connectionsModule.contentVisible && connectionsModule.currentPage === 0
@@ -439,7 +414,6 @@ ExpandableModule {
                         anchors.centerIn: parent
                     },
 
-                    // Custom-styled switch (smaller, themed)
                     Rectangle {
                         id: btSwitch
                         width: 34
@@ -620,7 +594,6 @@ ExpandableModule {
                                     clickable: false
                                 },
 
-                                // Forget / Unpair button on hover
                                 Rectangle {
                                     width: 22
                                     height: 22
@@ -719,7 +692,7 @@ ExpandableModule {
                                 else modelData.connected = true;
                             }
 
-                            // Auto-trust and auto-connect once pairing completes successfully
+                            // Auto-trust and auto-connect after pairing succeeds.
                             Connections {
                                 target: modelData
                                 function onPairedChanged() {
@@ -808,7 +781,6 @@ ExpandableModule {
                 }
             },
 
-            // ── Phone (KDE Connect) ──────────────────────
             BaseCard {
                 id: phoneModule
                 visible: connectionsModule.contentVisible && connectionsModule.currentPage === 1
@@ -851,12 +823,10 @@ ExpandableModule {
                     }
                     spacing: 12
 
-                    // 1. Hero Row: Big Smartphone Icon + Information & Battery Gauge
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 12
 
-                        // ── BIG SMARTPHONE FRAME ─────────────────────────
                         Rectangle {
                             id: bigPhoneFrame
                             implicitWidth: 62
@@ -873,7 +843,6 @@ ExpandableModule {
                                 ColorAnimation { duration: 250 }
                             }
 
-                            // Big Smartphone Glyph inside the frame
                             Text {
                                 anchors.centerIn: parent
                                 text: "󰀄"
@@ -885,7 +854,6 @@ ExpandableModule {
                                 font.pixelSize: 44
                             }
 
-                            // Charging lightning badge in top-right corner
                             Rectangle {
                                 visible: connectionsModule.phoneConnected && connectionsModule.phoneCharging
                                 width: 16
@@ -908,7 +876,6 @@ ExpandableModule {
                                 }
                             }
 
-                            // Active connection indicator dot in bottom-right corner
                             Rectangle {
                                 visible: connectionsModule.phoneConnected && !connectionsModule.phoneCharging
                                 width: 8
@@ -929,13 +896,11 @@ ExpandableModule {
                             }
                         }
 
-                        // ── INFO & BATTERY COLUMN ────────────────────────
                         ColumnLayout {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
                             spacing: 4
 
-                            // Device name
                             Text {
                                 text: connectionsModule.phoneConnected ? connectionsModule.phoneName : "Phone Disconnected"
                                 color: Theme.textPrimary
@@ -946,7 +911,6 @@ ExpandableModule {
                                 Layout.fillWidth: true
                             }
 
-                            // Connection IP & Signal row
                             RowLayout {
                                 spacing: 5
                                 Layout.fillWidth: true
@@ -963,7 +927,6 @@ ExpandableModule {
                                     Layout.fillWidth: true
                                 }
 
-                                // Cellular signal indicator
                                 RowLayout {
                                     spacing: 3
                                     visible: connectionsModule.phoneConnected && connectionsModule.phoneSignalStrength >= 0
@@ -985,7 +948,6 @@ ExpandableModule {
                                 }
                             }
 
-                            // ── The ONE Single Battery Meter ─────────────
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 3
@@ -1018,7 +980,6 @@ ExpandableModule {
                                     }
                                 }
 
-                                // Battery gauge track
                                 Rectangle {
                                     Layout.fillWidth: true
                                     height: 5
@@ -1042,7 +1003,6 @@ ExpandableModule {
                         }
                     }
 
-                    // 2. Temporary action status feedback
                     Text {
                         visible: connectionsModule.phoneActionStatus !== ""
                         text: connectionsModule.phoneActionStatus
@@ -1054,7 +1014,6 @@ ExpandableModule {
                         horizontalAlignment: Text.AlignHCenter
                     }
 
-                    // 3. Quick Actions Row (Ring, Files, Ping — Clip removed!)
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
@@ -1094,7 +1053,6 @@ ExpandableModule {
                         }
                     }
 
-                    // 4. Disconnected Fallback controls
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 6
@@ -1140,7 +1098,6 @@ ExpandableModule {
                 }
             },
 
-            // ── Mouse ──────────────────────────────────
             BaseCard {
                 id: mouseModule
                 visible: connectionsModule.contentVisible && connectionsModule.currentPage === 1
@@ -1207,7 +1164,6 @@ ExpandableModule {
                         Layout.fillWidth: true
                     }
 
-                    // Status line with color-coded dot & timestamp
                     RowLayout {
                         spacing: 6
                         Layout.fillWidth: true
@@ -1265,7 +1221,6 @@ ExpandableModule {
             }
     ]
 
-    // ── Data refresh ───────────────────────────────────────────
     function updateNetworkStatus() {
         var devs = (Networking.devices && Networking.devices.values) ? Networking.devices.values : [];
         var bestDev = null;
@@ -1275,7 +1230,7 @@ ExpandableModule {
             var d = devs[i];
             if (d && d.connected) {
                 bestDev = d;
-                // DeviceType.Wifi is 1, DeviceType.Wired is 2
+                // DeviceType.Wifi = 1, DeviceType.Wired = 2.
                 if (d.type === DeviceType.Wifi || d.type === 1) {
                     var nets = (d.networks && d.networks.values) ? d.networks.values : [];
                     for (var j = 0; j < nets.length; j++) {
@@ -1321,13 +1276,11 @@ ExpandableModule {
 
     Process {
         id: netOpen
-        // Try nm-connection-editor first, fall back to gnome control center network
         command: ["bash", "-c", "nm-connection-editor || gnome-control-center network || true"]
     }
 
     Process {
         id: btOpen
-        // Try blueman-manager first, fall back to gnome control center bluetooth
         command: ["bash", "-c", " overskride || blueman-manager || gnome-control-center bluetooth || true"]
     }
 
@@ -1363,7 +1316,6 @@ ExpandableModule {
         mousePollProcess.running = true;
     }
 
-    // Peripheral JSON reader (RAM-based, instantaneous via FileView)
     FileView {
         id: peripheralsFile
         path: "/tmp/mouse_state.json"
@@ -1441,7 +1393,6 @@ ExpandableModule {
         }
     }
 
-    // ── Phone Processes & Synchronization (Rust Backend) ────────
     Process {
         id: phonePollProcess
         command: ["sh", "-c", "phone_monitor poll || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor poll || ~/.local/bin/phone_monitor poll"]

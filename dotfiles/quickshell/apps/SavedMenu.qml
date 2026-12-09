@@ -18,7 +18,6 @@ Rectangle {
     focus: expanded
     color: "transparent"
 
-    // Drops up from the bottom screen edge — animate height growth upward
     implicitHeight: expanded ? targetHeight : 0
     implicitWidth: mainLayout.implicitWidth
 
@@ -29,7 +28,6 @@ Rectangle {
         NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutQuint }
     }
 
-    // ── IPC trigger (keybind: quickshell ipc call savedmenu-<screenName> toggle) ──
     IpcHandler {
         target: "savedmenu-" + savedPanel.screenName
         function toggle(): void {
@@ -44,7 +42,6 @@ Rectangle {
         }
     }
 
-    // ── Keyboard handling ──────────────────────────────────────────────────
     Keys.onPressed: event => {
         if (!expanded) return;
 
@@ -82,7 +79,6 @@ Rectangle {
         }
     }
 
-    // ── Public API ─────────────────────────────────────────────────────────
     function openMenu() {
         savedPanel.loadSlots();
         savedPanel.expanded = true;
@@ -136,7 +132,6 @@ Rectangle {
         savedPanel.saveSlots();
     }
 
-    // ── Persistence: Load & Save ───────────────────────────────────────────
     property string loadAccumulator: ""
 
     Process {
@@ -192,7 +187,6 @@ Rectangle {
         saveProc.running = true;
     }
 
-    // ── Clipboard capture ──────────────────────────────────────────────────
     property string clipboardAccumulator: ""
 
     Process {
@@ -212,7 +206,7 @@ Rectangle {
         }
     }
 
-    // ── Paste execution ────────────────────────────────────────────────────
+    // Wait for panel close so wtype targets the previous window.
     Timer {
         id: applyPasteTimer
         interval: 60
@@ -237,7 +231,6 @@ Rectangle {
         savedPanel.loadSlots();
     }
 
-    // ── Main Layout with InverseRadius Wings (Attached to Bottom Screen Edge) ──
     RowLayout {
         id: mainLayout
         anchors.bottom: parent.bottom
@@ -245,7 +238,6 @@ Rectangle {
         height: savedPanel.implicitHeight
         spacing: 0
 
-        // Left inverse radius wing (joining bottom screen edge to panel)
         InverseRadius {
             id: leftWing
             cornerPosition: "bottomRight"
@@ -258,7 +250,6 @@ Rectangle {
             expandingH: savedPanel.expanded
         }
 
-        // ── Visual panel with solid/translucent background & borderless ────
         Rectangle {
             id: containerRect
             implicitHeight: savedPanel.implicitHeight
@@ -280,7 +271,6 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: 6
 
-                // Empty state hint
                 Text {
                     visible: savedPanel.slots.length === 0
                     text: "No saved items (click + to add clipboard)"
@@ -293,7 +283,6 @@ Rectangle {
                     Layout.rightMargin: 4
                 }
 
-                // Saved slots horizontal list using basic ModuleButtons
                 Row {
                     id: slotsRow
                     spacing: 6
@@ -323,7 +312,6 @@ Rectangle {
                             cursorShape: Qt.PointingHandCursor
                             Layout.alignment: Qt.AlignVCenter
 
-                            // Marquee scrolling text for longer snippets
                             HoverMarqueeText {
                                 id: marqueeItem
                                 visible: !slotBtn.isEmoji
@@ -354,7 +342,6 @@ Rectangle {
                     }
                 }
 
-                // ── Plus (+) Button using basic ModuleButton ───────────────
                 ModuleButton {
                     id: addBtn
                     variant: "light"
@@ -374,7 +361,6 @@ Rectangle {
             }
         }
 
-        // Right inverse radius wing (joining bottom screen edge to panel)
         InverseRadius {
             id: rightWing
             cornerPosition: "bottomLeft"

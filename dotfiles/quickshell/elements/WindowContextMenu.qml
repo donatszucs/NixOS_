@@ -73,7 +73,6 @@ Item {
         root.close();
     }
 
-    // Auto-close if another module opens
     Connections {
         target: SharedState
         function onActiveModuleChanged() {
@@ -81,7 +80,6 @@ Item {
         }
     }
 
-    // Hyprctl query process to ensure live state
     Process {
         id: clientQueryProc
         command: ["hyprctl", "clients", "-j"]
@@ -143,7 +141,6 @@ Item {
         isOpen = true;
         card.forceActiveFocus();
 
-        // Check live properties asynchronously
         clientQueryProc.running = false;
         clientQueryProc.running = true;
     }
@@ -159,7 +156,6 @@ Item {
         updatePosition();
         isOpen = true;
 
-        // Check live properties asynchronously
         clientQueryProc.running = false;
         clientQueryProc.running = true;
     }
@@ -183,7 +179,7 @@ Item {
         card.y = Math.round(Math.max(margin, Math.min(targetOriginY + 4, root.height - cardH - margin)));
     }
 
-    // Dismiss when clicking anywhere outside the menu card (only active in full right-click mode)
+    // Capture outside clicks only in full right-click mode.
     MouseArea {
         anchors.fill: parent
         enabled: root.isFullMenu
@@ -195,7 +191,6 @@ Item {
         }
     }
 
-    // Menu Card
     Rectangle {
         id: card
         width: 230
@@ -239,7 +234,7 @@ Item {
 
         Keys.onEscapePressed: root.close()
 
-        // Block clicks from propagating to the background dismiss area
+        // Block clicks from reaching the background dismiss area.
         MouseArea {
             anchors.fill: parent
             enabled: root.isFullMenu
@@ -263,7 +258,6 @@ Item {
                 }
                 spacing: 4
 
-                // ── Header: App Icon, Title, Status Badges ─────────────────
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: Math.round(headerLayout.implicitHeight) + 12
@@ -315,7 +309,6 @@ Item {
                             RowLayout {
                                 spacing: 4
 
-                                // Floating / Tiled Pill
                                 Rectangle {
                                     implicitHeight: 14
                                     implicitWidth: Math.ceil(floatText.contentWidth) + 8
@@ -335,7 +328,6 @@ Item {
                                     }
                                 }
 
-                                // Pinned Pill
                                 Rectangle {
                                     visible: root.isPinned
                                     implicitHeight: 14
@@ -356,7 +348,6 @@ Item {
                                     }
                                 }
 
-                                // Fullscreen Pill
                                 Rectangle {
                                     visible: root.isFullscreen
                                     implicitHeight: 14
@@ -381,7 +372,6 @@ Item {
                     }
                 }
 
-                // ── Window Live Preview (hover only) ──────────────────────
                 ClippingRectangle {
                     id: previewFrame
                     Layout.alignment: Qt.AlignHCenter
@@ -402,7 +392,6 @@ Item {
                     }
                 }
 
-                // ── Menu Action Items (only visible on right-click) ────────
                 ColumnLayout {
                     id: actionsSection
                     Layout.fillWidth: true
@@ -415,7 +404,6 @@ Item {
                         NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
                     }
 
-                    // Divider
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 1
@@ -424,7 +412,6 @@ Item {
                         Layout.bottomMargin: 2
                     }
 
-                    // 1. Float / Tile Window
                     ContextMenuItem {
                         iconText: root.isFloating ? "󰙀" : "󰖲"
                         labelText: root.isFloating ? "Tile Window" : "Make Floating"
@@ -436,7 +423,6 @@ Item {
                         }
                     }
 
-                    // 2. Fullscreen Window
                     ContextMenuItem {
                         iconText: root.isFullscreen ? "󰊓" : ""
                         labelText: root.isFullscreen ? "Exit Fullscreen" : "Fullscreen"
@@ -448,7 +434,6 @@ Item {
                         }
                     }
 
-                    // 3. Pin Window (keep on all workspaces)
                     ContextMenuItem {
                         iconText: root.isPinned ? "󰤰" : "󰤱"
                         labelText: root.isPinned ? "Unpin Window" : "Pin to All Workspaces"
@@ -463,7 +448,6 @@ Item {
                         }
                     }
 
-                    // 4. Pull to Current Workspace
                     ContextMenuItem {
                         iconText: "󰁌"
                         labelText: "Pull to Current Workspace"
@@ -474,7 +458,6 @@ Item {
                         }
                     }
 
-                    // Divider
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 1
@@ -483,7 +466,6 @@ Item {
                         Layout.bottomMargin: 2
                     }
 
-                    // 6. Close Window
                     ContextMenuItem {
                         iconText: "󰅖"
                         labelText: "Close Window"
@@ -494,7 +476,6 @@ Item {
                         }
                     }
 
-                    // 7. Force Kill
                     ContextMenuItem {
                         iconText: "󰩈"
                         labelText: "Force Kill"
@@ -510,7 +491,6 @@ Item {
         }
     }
 
-    // ── ContextMenuItem Component ──────────────────────────────────────
     component ContextMenuItem : Rectangle {
         id: itemRoot
         property string iconText: ""

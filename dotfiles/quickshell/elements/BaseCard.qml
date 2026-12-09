@@ -6,8 +6,7 @@ import QtQuick.Shapes
 Item {
     id: root
 
-    // ── Sizing & styling tokens ──────────────────────────────────────
-    // Set variant to: "light" (default) | "dark" | "neutral" | "red" | "blue" | "green" | "yellow" | "transparent"
+    // Valid variants: "light", "dark", "neutral", "red", "blue", "green", "yellow", "transparent".
     property string variant: "light"
     readonly property var pal: Theme.palette(variant)
 
@@ -24,7 +23,6 @@ Item {
         return Theme.glassColor(accent, tintAlpha, inkAlpha);
     }
 
-    // ── Shadow configuration ─────────────────────────────────────────
     property bool shadowEnabled: true
     property color shadowColor: Qt.rgba(0, 0, 0, 0.6)
     property real shadowBlur: 0.8
@@ -41,7 +39,6 @@ Item {
         shadowHorizontalOffset: root.shadowHorizontalOffset
     }
 
-    // ── Header bar configuration ─────────────────────────────────────
     property bool hasHeader: headerTitle !== "" || headerIcon !== ""
     property real headerHeight: Theme.cardHeaderHeight
     property real headerInverseRadius: radius
@@ -56,7 +53,6 @@ Item {
 
     readonly property bool _hasChrome: root.color.a > 0.001
 
-    // ── Header aliases & slots ───────────────────────────────────────
     property alias headerBar: headerBarItem
     property alias headerRow: headerStandardRow
     property alias headerControls: headerControlRow.data
@@ -65,7 +61,6 @@ Item {
     property alias iconText: headerIconText
     property alias headerControlRow: headerControlRow
 
-    // ── Smoked-Glass Base Shape (behind card children) ───────────────
     Shape {
         id: bgShape
         anchors.fill: parent
@@ -95,7 +90,6 @@ Item {
         }
     }
 
-    // ── Unified Frame Shape: Header + Concave Fillets + Gradually Fading Border ──
     Shape {
         id: frameShape
         anchors.fill: parent
@@ -161,7 +155,6 @@ Item {
         }
     }
 
-    // ── Header Content Container (transparent; background drawn by frameShape) ──
     Item {
         id: headerBarItem
         z: 26
@@ -174,7 +167,6 @@ Item {
         height: visible ? root.headerHeight : 0
         clip: true
 
-        // Standard Title + Right Controls Row
         RowLayout {
             id: headerStandardRow
             visible: root.headerTitle !== "" || root.headerIcon !== ""
@@ -216,7 +208,6 @@ Item {
             }
         }
 
-        // Custom Header Slot (e.g. for custom navigation or layout)
         Item {
             id: headerCustomItem
             anchors.fill: parent

@@ -1,4 +1,3 @@
-// System group — system icon stays fixed right, action buttons slide out below
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
@@ -21,7 +20,6 @@ ExpandableModule {
     rightCornerStyle: "bottom"
 
     dropdownContent: [
-        // ── System Actions ─────────────────────────────────────────
         BaseCard {
             id: sysCard
                     Layout.fillWidth: true
@@ -59,7 +57,7 @@ ExpandableModule {
                                 }
                             }
 
-                            Item { Layout.fillWidth: true } // spacer
+                            Item { Layout.fillWidth: true }
 
                             HeaderButton {
                                 icon: "󰚰"

@@ -1,5 +1,3 @@
-// ExpandableModule.qml — Base for bar modules that expand downward with an overlay dropdown
-// and a unified GPU-accelerated flowing background silhouette.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
@@ -7,7 +5,6 @@ import QtQuick.Shapes
 ModuleButton {
     id: root
 
-    // ── Corner & Pill Radii ──────────────────────────────────────
     property int expandedBottomLeftRadius:   Theme.expandedModuleRadius
     property int expandedBottomRightRadius:  Theme.expandedModuleRadius
     property int collapsedBottomLeftRadius:  0
@@ -15,7 +12,7 @@ ModuleButton {
     property int collapsedPillRadius:        Theme.pillCollapsedRadius
     property int expandedPillRadius:         Theme.pillExpandedRadius
 
-    // Corner styles: "side" (fillet under bar) | "bottom" (screen bezel) | "top" (protruding top) | "none"
+    // Corner styles: "side" | "bottom" | "top" | "none".
     property string leftCornerStyle:  "side"
     property string rightCornerStyle: "side"
     property int inverseCornerSize: Theme.moduleEdgeRadius
@@ -51,7 +48,6 @@ ModuleButton {
     property alias flowingBackground: _flowingBg
     readonly property Item activeRegion: (contentVisible || hasProtrudingCorners) ? _flowingBg : null
 
-    // ── Sizing & Stage State ─────────────────────────────────────
     property int cardWidth: 0
     property int titleBarHeight: useDefaultPill ? Theme.moduleHeight * 1.6 : 0
 
@@ -71,7 +67,6 @@ ModuleButton {
     property int collapsedWidth: Math.round(naturalWidth > 0 ? naturalWidth : 50)
     implicitWidth: (root.bodyExpanded && shrinkEnabled) ? 100 : collapsedWidth
 
-    // ── Close Button Configuration ───────────────────────────────
     property bool showCloseButton: shrinkEnabled
     property string closeButtonText: ""
     property real closeButtonWidth: root.width
@@ -84,12 +79,9 @@ ModuleButton {
     noPressColorChange: expanded || pillDropped
     color: "transparent"
 
-    // Render above RowLayout siblings when expanded so overlay is on top (and during collapse animation)
+    // Keep active or collapsing overlay above RowLayout siblings.
     z: (SharedState.activeModule === root) ? 20 : (contentVisible ? 10 : 0)
 
-    // ── Unified Flowing Background ───────────────────────────────
-    // Seamlessly renders the header pill, side inverse-radius fillets,
-    // dropdown body, and bezel corners as a single GPU-accelerated Shape.
     Item {
         id: _flowingBg
         z: 0
@@ -113,7 +105,7 @@ ModuleButton {
         readonly property real ox: (isExpanded && dh > 0.1) ? (root.leftCornerStyle === "side" ? Math.min(0, _overlay.x) : _overlay.x) : 0
         readonly property real rWallX: (isExpanded && dh > 0.1) ? (_overlay.x + _overlay.width) : root.width
 
-        // Side inverse corners: horizontal arm along bar bottom scales via Theme.inverseRadiusBase(...) (min R), ramped smoothly from 0..R when dh < 2R
+        // Ramp horizontal arm smoothly from 0 to R when dh < 2R.
         readonly property real desiredSideRadiusX: (isExpanded && dh > 0.1)
             ? Math.min(Theme.inverseRadiusBase(dh, root.inverseCornerSize), dh / 2)
             : 0
@@ -136,12 +128,10 @@ ModuleButton {
             return r
         }
 
-        // Top protruding corners (NowPlaying right, LightSwitch left): horizontal arm along top screen edge scales via Theme.inverseRadiusBase(...) (min topCornerRadius)
         readonly property real leftTopRadiusX: hasLeftTopCorner ? Theme.inverseRadiusBase(totalY, root.topCornerRadius) : 0
         readonly property real rightTopRadiusX: hasRightTopCorner ? Theme.inverseRadiusBase(totalY, root.topCornerRadius) : 0
 
-        // Bottom bezel corners (Clock left, System right): stay R x R when collapsed (so they don't overlap neighboring dropdowns),
-        // smoothly expand to proportional NotificationCenter-style curve when expanded.
+        // Keep bottom bezel corners at R x R while collapsed so they do not overlap neighbors.
         readonly property real _bottomCornerBlend: isExpanded ? root.contentOpacity : 0
         readonly property real leftBottomRadiusY: hasLeftBottomCorner
             ? (root.inverseCornerSize + (Theme.inverseRadiusBase(rWallX, root.inverseCornerSize) - root.inverseCornerSize) * _bottomCornerBlend)
@@ -243,7 +233,6 @@ ModuleButton {
 
             var p = ""
 
-            // 1. Header Top-Left
             if (lt) {
                 p += "M " + f(-lt.b) + " 0 "
             } else if (topL > 0.1) {
@@ -252,7 +241,6 @@ ModuleButton {
                 p += "M 0 0 "
             }
 
-            // 2. Header Top Edge & Top-Right
             if (rt) {
                 p += "L " + f(hw + rt.b) + " 0 C " + f(hw + rt.b * rt.cB) + " 0, " + f(hw) + " " + f(rt.s * rt.cS) + ", " + f(hw) + " " + f(rt.s) + " "
             } else if (topR > 0.1) {
@@ -261,7 +249,6 @@ ModuleButton {
                 p += "L " + f(hw) + " 0 "
             }
 
-            // 3. Right Side Wall & Transition
             if (rs) {
                 p += "L " + f(hw) + " " + f(hh) + " L " + f(rWallX + rs.b) + " " + f(hh) + " "
                 p += "C " + f(rWallX + rs.b * rs.cB) + " " + f(hh) + ", " + f(rWallX) + " " + f(hh + rs.s * rs.cS) + ", " + f(rWallX) + " " + f(hh + rs.s) + " "
@@ -274,7 +261,6 @@ ModuleButton {
                 p += "L " + f(hw) + " " + f(totalY - botR) + " "
             }
 
-            // 4. Bottom-Right Corner
             if (rb) {
                 p += "L " + f(hw) + " " + f(totalY + rb.b) + " C " + f(hw) + " " + f(totalY + rb.b * rb.cB) + ", " + f(hw - rb.s * rb.cS) + " " + f(totalY) + ", " + f(hw - rb.s) + " " + f(totalY) + " "
             } else if (botR > 0.1) {
@@ -283,11 +269,9 @@ ModuleButton {
                 p += "L " + f(rWallX) + " " + f(totalY) + " "
             }
 
-            // 5. Bottom Edge
             var lBotCornerX = lb ? lb.s : (ox + botL)
             p += "L " + f(lBotCornerX) + " " + f(totalY) + " "
 
-            // 6. Bottom-Left Corner
             if (lb) {
                 p += "C " + f(lb.s * lb.cS) + " " + f(totalY) + ", 0 " + f(totalY + lb.b * lb.cB) + ", 0 " + f(totalY + lb.b) + " L 0 " + f(totalY) + " "
             } else if (botL > 0.1) {
@@ -296,7 +280,6 @@ ModuleButton {
                 p += "L " + f(ox) + " " + f(totalY) + " "
             }
 
-            // 7. Left Side Wall & Transition
             if (lt) {
                 p += "L 0 " + f(lt.s) + " C 0 " + f(lt.s * lt.cS) + ", " + f(-lt.b * lt.cB) + " 0, " + f(-lt.b) + " 0 "
             } else if (ls) {
@@ -331,7 +314,6 @@ ModuleButton {
         HoverHandler { id: _flowingBgHover }
     }
 
-    // ── Hover Collapse ───────────────────────────────────────────
     property bool collapseOnHoverExit: true
     property bool extraHovered: false
 
@@ -424,7 +406,6 @@ ModuleButton {
         }
     }
 
-    // ── Size & Opacity Animations ────────────────────────────────
     property int expandEasingType: Easing.OutQuint
     property int collapseEasingType: Easing.OutQuint
 
@@ -460,7 +441,6 @@ ModuleButton {
                                         || _opacityAnim.running || _headerPillYAnim.running
                                         || contentOpacity > 0.01 || implicitHeight > Theme.moduleHeight + 1
 
-    // ── Overlay (Dropdown Container) ─────────────────────────────
     property alias overlay: _overlay
     property alias dropdownLayout: _dropdownColumn
     property alias dropdownContent: _dropdownColumn.data
@@ -484,8 +464,7 @@ ModuleButton {
             var win = root.Window.window
             var winWidth = (win && win.width > 0) ? win.width : Screen.width
 
-            // Final (target) width: placement is resolved against this so the
-            // overlay never slides when it hits a screen edge mid-animation.
+            // Resolve placement against final target width so the overlay does not slide mid-animation.
             var wT = (root.expanded || root.bodyExpanded || root.pillDropped) ? root.expandedDropdownWidth : w
 
             function pref(ww) {
@@ -503,9 +482,7 @@ ModuleButton {
                 var minX = root.leftEdgeGap - gx
                 var maxXT = winWidth - root.rightEdgeGap - gx - wT
                 if (minX <= maxXT) {
-                    // Final position, then follow the same edge-anchoring as the unclamped growth
                     var finalX = Math.max(minX, Math.min(pref(wT), maxXT))
-                    // Blend from the natural collapsed placement to the final one in step with the width
                     var wC = root.collapsedWidth
                     var t = wT > wC ? Math.max(0, Math.min(1, (w - wC) / (wT - wC))) : 1
                     var maxX = winWidth - root.rightEdgeGap - gx - w
@@ -565,19 +542,17 @@ ModuleButton {
         HoverHandler { id: _overlayHover }
     }
 
-    // ── Header Pill & Bar Close Tab ──────────────────────────────
     property bool useDefaultPill: true
 
     signal pillWheel(var wheel)
     signal pillRightClicked(var mouse)
 
-    // ── Universal Wheel Scrolling (opt-in, off by default) ───────
     property bool wheelScrollEnabled: false
     property bool wheelScrollWhenCollapsed: false
     property int  wheelScrollThreshold: 120
     property int  _wheelScrollDelta: 0
 
-    // direction: -1 = scroll up / previous, +1 = scroll down / next
+    // direction: -1 = up/previous, +1 = down/next.
     signal wheelStep(int direction)
 
     Timer {

@@ -53,42 +53,36 @@
           };
 
           runtimeDeps = with pkgs; [
-            # Quickflow peripheral daemons
             mouse-monitor
             light-controller
             phone-monitor
 
-            # Audio & Volume
-            wireplumber     # wpctl
-            pipewire        # pw-play
-            pwvucontrol     # volume control GUI
+            wireplumber
+            pipewire
+            pwvucontrol
 
-            # Display & Brightness
-            ddcutil         # monitor brightness via DDC/CI
-            wlsunset        # night light / gamma temperature
+            ddcutil
+            wlsunset
 
-            # Wayland & Desktop Tools
-            hyprland        # hyprctl
-            hyprpaper       # wallpaper daemon
-            wl-clipboard    # wl-copy
-            cliphist        # clipboard manager
-            wtype           # virtual keystrokes (passwords / auto-paste)
-            wvkbd           # wvkbd-mobintl virtual keyboard
+            hyprland
+            hyprpaper
+            wl-clipboard
+            cliphist
+            wtype
+            wvkbd
 
-            # Connectivity & Secrets
-            bluez           # bluetoothctl
-            networkmanager  # nm-connection-editor
-            overskride      # bluetooth manager GUI
-            rbw             # Bitwarden CLI
+            bluez
+            networkmanager
+            overskride
+            rbw
 
-            # Scripts & Utilities
-            nodejs          # scripts/fetch_calendar.js
-            jq              # json querying
-            libnotify       # notify-send
-            procps          # top, free, pkill
-            coreutils       # cat, sleep, printf, echo, mkdir, ln
-            gawk            # awk
-            findutils       # find, xargs
+            nodejs
+            jq
+            libnotify
+            procps
+            coreutils
+            gawk
+            findutils
             bash
           ];
 
@@ -104,7 +98,7 @@
             '';
           };
 
-          # Standalone runner that runs local directory if present, otherwise default config
+          # Run local shell.qml if present; otherwise run default config.
           quickflux-runner = pkgs.writeShellScriptBin "quickflux-runner" ''
             if [ $# -gt 0 ]; then
               exec ${quickflux-wrapped}/bin/quickshell "$@"
@@ -115,7 +109,7 @@
             fi
           '';
 
-          # Immutable store package with QML assets bundled
+          # Immutable store package with bundled QML assets.
           quickflux-bundle = pkgs.stdenv.mkDerivation {
             pname = "quickflux-bundle";
             version = "0.1.0";
@@ -136,13 +130,13 @@
         {
           default = quickflux-wrapped;
           quickflux = quickflux-wrapped;
-          quickshell = quickflux-wrapped; # backward compatibility alias
+          quickshell = quickflux-wrapped; # Backward compatibility alias.
           quickflux-runner = quickflux-runner;
           quickflux-bundle = quickflux-bundle;
           mouse-monitor = mouse-monitor;
           light-controller = light-controller;
           phone-monitor = phone-monitor;
-          peripheral-monitor = mouse-monitor; # backward compatibility alias
+          peripheral-monitor = mouse-monitor; # Backward compatibility alias.
         }
       );
 
@@ -197,7 +191,6 @@
         }
       );
 
-      # NixOS system module for consuming in NixOS configurations
       nixosModules.default = { config, lib, pkgs, ... }:
         let
           system = pkgs.stdenv.hostPlatform.system;
@@ -212,7 +205,7 @@
             lcPkg
           ];
 
-          # Keychron mouse and wireless receiver udev access (M6, M6S 8K, Ultra-Link 0x3434:0xd028, etc.)
+          # Grant user udev access to Keychron VID 0x3434 hidraw devices.
           services.udev.extraRules = ''
             KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3434", MODE="0666", TAG+="uaccess"
           '';
@@ -243,7 +236,6 @@
 
       nixosModules.quickflux = self.nixosModules.default;
 
-      # Home Manager module for standalone user environment management
       homeManagerModules.default = { config, lib, pkgs, ... }:
         let
           system = pkgs.stdenv.hostPlatform.system;

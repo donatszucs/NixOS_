@@ -22,7 +22,6 @@ function parseIcsDate(val) {
   val = (val || '').trim();
   if (!val) return { dateStr: null, timeStr: '', isAllDay: false, dateObj: null };
 
-  // All-day: e.g. 20260915
   if (/^\d{8}$/.test(val)) {
     const y = parseInt(val.slice(0, 4), 10);
     const m = parseInt(val.slice(4, 6), 10);
@@ -32,7 +31,6 @@ function parseIcsDate(val) {
     return { dateStr, timeStr: 'All Day', isAllDay: true, dateObj };
   }
 
-  // Datetime: e.g. 20260915T093000Z or 20260915T093000
   const isUtc = val.endsWith('Z');
   const clean = val.replace(/Z$/, '');
   if (clean.includes('T')) {
@@ -119,8 +117,7 @@ function expandRecurringEvent(event, windowStart, windowEnd) {
       curr.setDate(curr.getDate() + interval);
     } else if (freq === 'WEEKLY') {
       if (byday.length > 0) {
-        // Find Monday of the current week
-        const dayOfWeek = curr.getDay(); // 0 is Sun, 1 is Mon...
+        const dayOfWeek = curr.getDay(); // 0 = Sun, 1 = Mon.
         const distToMon = (dayOfWeek + 6) % 7;
         const weekMon = new Date(curr.getTime());
         weekMon.setDate(weekMon.getDate() - distToMon);
@@ -203,7 +200,7 @@ function getInclusiveDateRange(ev) {
   let lastStr = startStr;
 
   if (ev.isAllDay) {
-    // All-day: DTEND is exclusive per RFC 5545 (e.g. 2026-08-12 to 2026-08-14 spans 12th and 13th)
+    // RFC 5545: DTEND is exclusive for all-day events.
     if (ev.endDate && ev.endDate > startStr) {
       const endParts = ev.endDate.split('-').map(Number);
       const d = new Date(endParts[0], endParts[1] - 1, endParts[2]);
@@ -215,10 +212,9 @@ function getInclusiveDateRange(ev) {
       if (lastStr < startStr) lastStr = startStr;
     }
   } else {
-    // Timed event
     if (ev.endDateObj && ev.endDate) {
       if (ev.endDateObj.getHours() === 0 && ev.endDateObj.getMinutes() === 0 && ev.endDateObj.getSeconds() === 0) {
-        // Ends exactly at midnight -> last active day is day before
+        // Map midnight end time to previous day.
         const endParts = ev.endDate.split('-').map(Number);
         const d = new Date(endParts[0], endParts[1] - 1, endParts[2]);
         d.setDate(d.getDate() - 1);
@@ -251,14 +247,14 @@ function getInclusiveDateRange(ev) {
 }
 
 const PALETTE = [
-  '#3b82f6', // Blue
-  '#10b981', // Emerald
-  '#f43f5e', // Rose
-  '#a855f7', // Purple
-  '#f59e0b', // Amber
-  '#06b6d4', // Cyan
-  '#ec4899', // Fuchsia
-  '#6366f1'  // Indigo
+  '#3b82f6',
+  '#10b981',
+  '#f43f5e',
+  '#a855f7',
+  '#f59e0b',
+  '#06b6d4',
+  '#ec4899',
+  '#6366f1'
 ];
 
 function extractCalendarName(content) {
@@ -314,7 +310,7 @@ function parseIcs(content, calInfo) {
           }
         }
 
-        // Default all-day event duration to 1 day if DTEND is missing
+        // Default all-day duration to 1 day when DTEND is missing.
         if (!current.endDate && current.isAllDay && current.date) {
           const parts = current.date.split('-').map(Number);
           const nextDay = new Date(parts[0], parts[1] - 1, parts[2] + 1);
@@ -487,7 +483,6 @@ async function main() {
     }
   }
 
-  // Group by date YYYY-MM-DD
   const eventsByDate = {};
   const upcoming = [];
 
@@ -546,7 +541,6 @@ async function main() {
       eventsByDate[dayStr].push(item);
     }
 
-    // Add to upcoming once per event if it hasn't ended yet
     if (lastDay >= todayStr && upcoming.length < 30) {
       let upcomingTimeDisplay = '';
       if (ev.isAllDay) {
@@ -576,7 +570,7 @@ async function main() {
     }
   }
 
-  // Sort events within each day: all-day / ongoing first, then chronological
+  // Sort each day: all-day and ongoing events first, then by start time.
   for (const d in eventsByDate) {
     eventsByDate[d].sort((a, b) => {
       if (a.is_all_day && !b.is_all_day) return -1;
@@ -585,7 +579,6 @@ async function main() {
     });
   }
 
-  // Collect distinct calendar colors per day for quick UI rendering of dots
   const eventColorsByDate = {};
   for (const date in eventsByDate) {
     const seen = new Set();

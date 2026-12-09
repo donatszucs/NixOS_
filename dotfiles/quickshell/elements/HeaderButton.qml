@@ -1,11 +1,9 @@
-// Reusable icon-only button for BaseCard headers and toolbars without background or border
 import QtQuick
 import QtQuick.Layouts
 
 Rectangle {
     id: root
 
-    // ── Border & Background Options ───────────────────────────────────
     property bool hasBorder: false
     property int borderWidth: hasBorder ? 2 : 0
     property real buttonRadius: hasBorder ? Theme.cardButtonRadius : 0
@@ -29,7 +27,6 @@ Rectangle {
 
     scale: !root.enabled ? 1.0 : (root.hasBorder ? (root.pressed ? 0.95 : (root.hovered ? 1.04 : 1.0)) : 1.0)
 
-    // ── Content ───────────────────────────────────────────────────────
     property string icon: ""
     property alias label: root.icon
     property alias text: root.icon
@@ -43,7 +40,6 @@ Rectangle {
     property string fontFamily: Theme.font
     property bool bold: true
 
-    // ── State & Interaction ───────────────────────────────────────────
     property int cursorShape: Qt.PointingHandCursor
     property bool hovered: _mouseArea.containsMouse
     property bool pressed: false
@@ -55,13 +51,11 @@ Rectangle {
 
     signal clicked()
 
-    // ── Sizing & Alignment ────────────────────────────────────────────
     property real horizontalPadding: hasBorder ? 8 : 4
     implicitWidth: Math.max(26, Math.round(_iconText.implicitWidth + (horizontalPadding * 2)))
     implicitHeight: 26
     Layout.alignment: Qt.AlignVCenter
 
-    // ── Aliases ───────────────────────────────────────────────────────
     property alias iconText: _iconText
     property alias labelText: _iconText
     property alias mouseArea: _mouseArea
@@ -83,7 +77,7 @@ Rectangle {
         font: _iconText.font
     }
 
-    // Optical vertical centering offset to compensate for font descent metrics in icon glyphs
+    // Compensate for icon glyph descent metrics.
     property real verticalOffset: fontMetrics.descent ? Math.max(1, Math.round(fontMetrics.descent * 0.25)) : 1
 
     Text {

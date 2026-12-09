@@ -1,34 +1,28 @@
-// Reusable outer-only analytic drop shadow (ambient + optional tight contact layer).
-// Masks out the target interior so translucent surfaces are never darkened from behind.
+// Mask out the target interior so shadows do not darken translucent surfaces.
 import QtQuick
 import QtQuick.Effects
 
 Loader {
     id: root
 
-    // Target dimensions (defaults to parent)
     property real targetWidth: parent ? parent.width : 0
     property real targetHeight: parent ? parent.height : 0
 
-    // Per-corner radii (clamped internally to half width/height)
     property real radius: 0
     property real topLeftRadius: radius
     property real topRightRadius: radius
     property real bottomLeftRadius: radius
     property real bottomRightRadius: radius
 
-    // Shared enable & color
     property bool shadowEnabled: true
     property color shadowColor: Qt.rgba(0, 0, 0, 0.85)
 
-    // Soft ambient outer shadow (disable if the target already renders its own ambient shadow)
     property bool ambientEnabled: true
     property real shadowBlur: 1.0
     property real shadowSpread: 0
     property real shadowVerticalOffset: 3
     property real shadowHorizontalOffset: 0
 
-    // Tight contact outer shadow hugging the edge
     property real contactShadowOpacity: 0.2
     property real contactShadowBlur: 4
     property real contactShadowSpread: 0.5

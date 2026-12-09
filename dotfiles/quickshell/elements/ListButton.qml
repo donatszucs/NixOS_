@@ -1,4 +1,3 @@
-// Reusable smoked-glass list button with unified GPU Shape (icon bay + concave fillets + uniform border)
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
@@ -6,7 +5,6 @@ import QtQuick.Shapes
 Item {
     id: root
 
-    // ── Content ───────────────────────────────────────────────────────
     property string icon: ""
     property int    iconSize: 18
     property real   iconOffsetX: 0
@@ -24,8 +22,7 @@ Item {
     property alias  content:     bodySlot.data
     property alias  trailing:    trailingSlot.data
 
-    // ── Appearance & State ────────────────────────────────────────────
-    // Set variant to: "light" (default) | "dark" | "neutral" | "red" | "blue" | "green" | "yellow" | "transparent"
+    // Valid variants: "light", "dark", "neutral", "red", "blue", "green", "yellow", "transparent".
     property string variant: "light"
     readonly property var pal: Theme.palette(variant)
 
@@ -126,7 +123,6 @@ Item {
     }
     Behavior on _frameColor { ColorAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
-    // Soft outer-only analytic drop shadow + optional tight contact layer (interior masked out so translucent glass stays bright)
     OuterShadow {
         id: shadowLoader
         z: -1
@@ -146,7 +142,6 @@ Item {
         bottomRightRadius: btnShape.rBR
     }
 
-    // ── Unified GPU Shape: Smoked-Glass Cavity + Seamless Frame (2x supersampled for smooth AA during scaling) ──
     Shape {
         id: btnShape
         readonly property real pad: 2
@@ -159,8 +154,7 @@ Item {
         smooth: true
         preferredRendererType: Shape.CurveRenderer
 
-        // 2x padded supersampled texture provides 2x2 SSAA on straight edges + curves
-        // and clean trilinear filtering while root.scale animates on hover/press/spawn
+        // 2x padded supersampled texture prevents scaling artifacts during hover/press animation.
         layer.enabled: visible
         layer.smooth: true
         layer.mipmap: true
@@ -210,7 +204,7 @@ Item {
         readonly property real brTR: Math.max(0, irTR + bgOv)
         readonly property real brBR: Math.max(0, irBR + bgOv)
 
-        // Path 1: Smoked-glass inner cavity only (never double-blends the outer contour)
+        // Separate cavity and frame paths prevent outer-edge double-blending.
         ShapePath {
             fillColor: btnShape.hasCavity ? root._bgColor : "transparent"
             strokeColor: "transparent"
@@ -226,7 +220,6 @@ Item {
             PathArc  { x: btnShape.ox + btnShape.bx1 + btnShape.brTL; y: btnShape.oy + btnShape.by1; radiusX: btnShape.brTL; radiusY: btnShape.brTL }
         }
 
-        // Path 2: Unified icon bay + concave fillets + uniform outer border (single outer AA pass)
         ShapePath {
             fillColor: btnShape.frameFill
             fillRule: ShapePath.OddEvenFill
@@ -254,7 +247,6 @@ Item {
         }
     }
 
-    // ── Interaction (below z:2 interactive children) ──────────────────
     HoverHandler {
         id: rootHover
         onHoveredChanged: if (hovered) root.entered()
@@ -269,7 +261,6 @@ Item {
         onClicked: root.clicked()
     }
 
-    // ── Icon Container (Left Bay or Centered when iconOnly) ───────────
     Item {
         id: iconArea
         z: 2
@@ -313,7 +304,6 @@ Item {
         }
     }
 
-    // ── Body & Trailing Controls ──────────────────────────────────────
     RowLayout {
         id: bodyRow
         visible: !root.iconOnly

@@ -1,4 +1,3 @@
-// Reusable "dark purple" pill button — matches waybar's base module style
 import QtQuick
 
 Rectangle {
@@ -8,31 +7,25 @@ Rectangle {
     property bool hovered: rootHover.hovered
     property bool expanded: false
 
-    // horizontal text alignment: "left" | "center" | "right"
+    // "left" | "center" | "right"
     property string textAlign: "center"
 
     property color textColor: root.pal.text
     property int textFont: Theme.fontSize
 
-    // margins
     property int leftMargin: 0
     property int rightMargin: 0
     property int topMargin: 0
     property int bottomMargin: 0
 
-    // ── Variant ──────────────────────────────────────────────────────
-    // Set to one of: "dark" (default) | "light" | "neutral" | "red" | "blue" | "green" | "yellow" | "transparent"
+    // Valid variants: "dark", "light", "neutral", "red", "blue", "green", "yellow", "transparent".
     property string variant: "dark"
 
-    // Whether to suppress the hover/press colour change
     property bool noHoverColorChange: false
     property bool noPressColorChange: false
 
-    // Cursor shape to use when hovering this button. Can be overridden by
-    // instances (e.g. `cursorShape: Qt.PointingHandCursor`). Default is arrow.
     property int cursorShape: Qt.ArrowCursor
 
-    // ── Variant palette & derived interactive state colors ───────────
     property real colorOpacity: Theme.moduleOpacity
     property var pal: Theme.palette(variant)
 
@@ -70,7 +63,6 @@ Rectangle {
         id: rootHover
     }
 
-    // pressed state (true while mouse button is held)
     property bool pressed: false
 
     signal clicked()
@@ -85,7 +77,6 @@ Rectangle {
     border.color: borderColorAdaptive
     clip: true
 
-    // Simpler: let Text fill the parent and use horizontalAlignment/verticalAlignment
     Text {
         id: labelText
         anchors {

@@ -41,7 +41,7 @@ impl TapoController {
         let info = match self.device.get_device_info().await {
             Ok(info) => info,
             Err(e) => {
-                // Try session refresh on error
+                // Refresh session on auth or timeout error.
                 let err_str = e.to_string();
                 if err_str.contains("SESSION") || err_str.contains("Unauthorized") || err_str.contains("timeout") {
                     let _ = self.device.refresh_session().await;
@@ -82,7 +82,7 @@ impl TapoController {
         match Self::run_action(&self.device, action).await {
             Ok(_) => Ok(()),
             Err(e) => {
-                // If action failed, try refreshing session and retry once
+                // Refresh session and retry once on auth or timeout error.
                 let err_str = e.to_string();
                 if err_str.contains("SESSION") || err_str.contains("Unauthorized") || err_str.contains("timeout") {
                     let _ = self.device.refresh_session().await;

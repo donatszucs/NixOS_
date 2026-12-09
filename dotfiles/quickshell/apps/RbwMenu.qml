@@ -20,14 +20,12 @@ Rectangle {
     focus: expanded
     color: "transparent"
 
-    // Drop down from below the bar — animate height growth downward
     implicitHeight: expanded ? targetHeight : 0
     implicitWidth: targetWidth
     Behavior on implicitHeight {
         NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutQuint }
     }
 
-    // ── IPC trigger (keybind: quickshell ipc call rbw-<screenName> toggle) ───────
     IpcHandler {
         target: "rbw-" + rbwPanel.screenName
         function toggle(): void {
@@ -39,8 +37,7 @@ Rectangle {
         }
     }
 
-    // ── Fetch vault item list ──────────────────────────────────────────────
-    // Each item: { id: string, name: string, user: string }
+    // Item shape: { id, name, user }.
     Process {
         id: rbwLs
         command: ["rbw", "list", "--fields", "id,name,user"]
@@ -58,7 +55,7 @@ Rectangle {
             }
         }
         onExited: (code, _) => {
-            if (code !== 0) return; // vault may be locked
+            if (code !== 0) return; // Non-zero exit indicates locked vault.
             rbwPanel.filteredItems = rbwPanel.allItems.slice();
             rbwPanel.expanded = true;
             rbwPanel.selectedIndex = rbwPanel.filteredItems.length > 0 ? 0 : -1;
@@ -67,7 +64,7 @@ Rectangle {
         }
     }
 
-    // ── Autofill: close panel first, then type into the previously focused window
+    // Close panel first so wtype targets the previous window.
     Timer {
         id: autofillTimer
         interval: 100
@@ -85,7 +82,6 @@ Rectangle {
         command: ["bash", "-c", "pass=$(rbw get \"$0\") && sleep 0.1 && printf '%s' \"$pass\" | wtype -", itemId]
     }
 
-    // ── Keyboard navigation ────────────────────────────────────────────────
     Keys.onPressed: event => {
         if (!expanded) return;
         if (event.key === Qt.Key_Down) {
@@ -115,7 +111,6 @@ Rectangle {
         }
     }
 
-    // ── Public API ─────────────────────────────────────────────────────────
     function openMenu() {
         rbwPanel.allItems = [];
         rbwPanel.filteredItems = [];
@@ -150,7 +145,6 @@ Rectangle {
             expandingH: rbwPanel.expanded
         }
         
-        // ── Visual panel (drops below the bar) ────────────────────────────────
         Rectangle {
             id: containerRect
             implicitHeight: rbwPanel.implicitHeight
@@ -206,7 +200,6 @@ Rectangle {
                     }
                     spacing: 8
 
-                    // Search field styled like card items with left icon bay
                     ListButton {
                         id: searchBox
                         Layout.fillWidth: true
@@ -252,7 +245,6 @@ Rectangle {
                                 resultsList.currentIndex = rbwPanel.selectedIndex;
                             }
 
-                            // Forward arrow keys / enter / escape to the panel
                             Keys.forwardTo: [rbwPanel]
                         }
 
@@ -269,7 +261,6 @@ Rectangle {
                         }
                     }
 
-                    // Results list container with rounded mask
                     Item {
                         id: resultsContainer
                         Layout.fillWidth: true
@@ -357,7 +348,6 @@ Rectangle {
             }
         }
 
-        // Inverse radius caps at the bar edge (top of the dropping panel)
         InverseRadius {
             cornerPosition: "bottomLeft"
             sideAxis: "vertical"

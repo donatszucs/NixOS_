@@ -22,8 +22,6 @@ fn unix_now() -> u64 {
         .as_secs()
 }
 
-// ── State ──
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 struct MouseState {
     pub battery: Option<u8>,
@@ -85,13 +83,10 @@ fn write_state(state: &MouseState) -> std::io::Result<()> {
     f.flush()
 }
 
-// ── Main ──
-
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
 
-    // CLI: poll subcommand
     if args.len() >= 2 && args[1] == "poll" {
         match ipc::send_command(SOCKET_PATH, "poll").await {
             Ok(resp) => {
@@ -124,7 +119,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // Daemon mode
     println!("[mouse_monitor] Starting");
     println!("[mouse_monitor] State: {STATE_PATH}");
     println!("[mouse_monitor] Socket: {SOCKET_PATH}");
@@ -141,7 +135,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (tx_state, mut rx_state) = mpsc::channel::<MouseState>(32);
     let (tx_poll, rx_poll) = mpsc::channel::<oneshot::Sender<Result<(), String>>>(8);
 
-    // Load initial state
     let persisted = load_persisted();
     let mut current = MouseState {
         battery: persisted.battery,
@@ -152,10 +145,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let _ = write_state(&current);
 
-    // Spawn mouse worker
     spawn_mouse_worker(running.clone(), tx_state.clone(), rx_poll);
 
-    // Spawn IPC server
     {
         let poll_tx = tx_poll.clone();
         tokio::spawn(async move {
@@ -165,7 +156,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     }
 
-    // State writer loop
     let mut persisted = persisted;
     while let Some(new) = rx_state.recv().await {
         let mut cache_changed = false;
@@ -182,7 +172,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 cache_changed = true;
             }
         }
-        // Always update the persisted timestamp when we have a fresh reading
         if new.updated.is_some() && new.updated != persisted.updated {
             persisted.updated = new.updated;
             cache_changed = true;
@@ -192,7 +181,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             save_persisted(&persisted);
         }
 
-        // Fill in persisted fields if not provided
+        // Preserve persisted fields when omitted in an update.
         let mut to_write = new;
         if to_write.name.is_none() {
             to_write.name = persisted.name.clone();
@@ -214,8 +203,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     Ok(())
 }
-
-// ── Mouse worker ──
 
 fn spawn_mouse_worker(
     running: Arc<AtomicBool>,
@@ -266,13 +253,12 @@ fn spawn_mouse_worker(
             }
 
             let mouse_name = monitor.mouse_name.clone();
-            let mut last_query = Instant::now() - POLL_INTERVAL; // force immediate first poll
+            let mut last_query = Instant::now() - POLL_INTERVAL; // Force immediate first poll.
             let mut consecutive_errors: u32 = 0;
 
             while running.load(Ordering::SeqCst) {
                 let now = Instant::now();
 
-                // Manual poll requests
                 if let Ok(respond_to) = rx_poll.try_recv() {
                     last_query = now;
                     if let Some(data) = monitor.query_status() {
@@ -281,7 +267,6 @@ fn spawn_mouse_worker(
                         let status = if data.charging { "charging" } else { "connected" };
                         last_battery = Some(data.battery);
                         last_status = status.to_string();
-                        // Always send with fresh timestamp on manual poll
                         let _ = tx.blocking_send(MouseState {
                             battery: Some(data.battery),
                             updated: Some(unix_now()),
@@ -295,7 +280,6 @@ fn spawn_mouse_worker(
                     }
                 }
 
-                // Periodic battery poll
                 if now.duration_since(last_query) >= POLL_INTERVAL {
                     last_query = now;
                     if let Some(data) = monitor.query_status() {
@@ -318,7 +302,7 @@ fn spawn_mouse_worker(
                         } else if elapsed >= IDLE_TIMEOUT {
                             Some("idle")
                         } else {
-                            None // no change
+                            None
                         };
                         if let Some(s) = new_status {
                             if last_status != s {
@@ -335,7 +319,6 @@ fn spawn_mouse_worker(
                     }
                 }
 
-                // Passive HID reports
                 match monitor.read_passive_reports(100) {
                     Ok(Some(data)) => {
                         last_active = now;

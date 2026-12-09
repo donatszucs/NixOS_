@@ -31,14 +31,14 @@ PanelWindow {
 
     color: "transparent"
 
-    // Cover the full screen so children can render below the bar strip
+    // Full-screen surface lets dropdowns render below the bar.
     anchors {
         top: true
         bottom: true
         left: true
         right: true
     }
-    // No space reservation here — handled by the spacer window below
+    // Spacer window below reserves barHeight.
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
@@ -105,7 +105,6 @@ PanelWindow {
         Region {
             item: dragRegionItem.visible ? dragRegionItem : null
         }
-        // Left modules interaction region
         Region {
             item: leftSection.row
         }
@@ -114,12 +113,10 @@ PanelWindow {
             item: launcherModule
         }
 
-        // Right modules interaction region
         Region {
             item: rightSection.row
         }
 
-        // Expandable module interaction regions
         Region { item: clockModule.activeRegion }
         Region { item: weatherModule.activeRegion }
         Region { item: nowPlayingModule.activeRegion }
@@ -129,36 +126,30 @@ PanelWindow {
         Region { item: trayModule.activeRegion }
         Region { item: systemModule.activeRegion }
 
-        // Resource Watcher interaction region (right edge)
         Region {
             item: sysmonApp.activeRegion
         }
 
-        // Wallpaper Picker interaction region (side edge)
         Region {
             item: wallpaperPicker
         }
 
-        // Clipboard History interaction region (left edge)
         Region {
             item: clipboardHistory
         }
-        // RbwMenu expanded region (drops below bar from center)
         Region {
             item: rbwMenu
         }
 
-        // Notification Center region (bottom-right)
         Region {
             item: notificationCenter
         }
 
-        // Window Context Menu region (only capture input in full right-click mode)
+        // Capture input only in full right-click mode.
         Region {
             item: windowContextMenu.isFullMenu ? windowContextMenu : null
         }
 
-        // Saved Menu region (bottom-center)
         Region {
             item: savedMenu
         }
@@ -177,7 +168,6 @@ PanelWindow {
         Region { item: notificationCenter }
         Region { item: sysmonApp }
 
-        // Expandable module flowing backgrounds
         Region { item: clockModule.activeRegion }
         Region { item: weatherModule.activeRegion }
         Region { item: nowPlayingModule.activeRegion }
@@ -190,7 +180,6 @@ PanelWindow {
         Region { item: windowContextMenu.isOpen ? windowContextMenu.menuCard : null }
     }
 
-    // Background MouseArea to close the launcher when clicking outside of it
     MouseArea {
         id: bgMouseArea
         anchors.fill: parent
@@ -215,8 +204,7 @@ PanelWindow {
     }
 
 
-    // Left-row spacer — reserves enough bar width so expanded dropdowns
-    // and their proportional side inverse radii stay flush inside leftSection's flat bottom edge.
+    // Reserve bar width so expanded dropdowns and side fillets stay inside leftSection.
     readonly property real _leftSpacerWidth: {
         var edgeR = Theme.moduleEdgeRadius
         if (clockModule.bodyExpanded) {
@@ -234,7 +222,6 @@ PanelWindow {
         }
         return 0
     }
-    // ── LEFT ─────────────────────────────────────────────────────────────
     BarSection {
         id: leftSection
         edge: "left"
@@ -248,7 +235,6 @@ PanelWindow {
             Layout.alignment: Qt.AlignTop
             id: weatherModule
         }
-        // Spacer: grows when an expanded dropdown would overflow NowPlaying's right edge
         Rectangle {
             Layout.alignment: Qt.AlignTop
             implicitHeight: Theme.moduleHeight
@@ -264,8 +250,6 @@ PanelWindow {
             id: nowPlayingModule
         }
     }
-
-    // ── CENTER ───────────────────────────────────────────────────────────
 
     LauncherModule {
         id: launcherModule
@@ -301,7 +285,6 @@ PanelWindow {
         shadowColor: topPanel.moduleShadowColor
     }
 
-    // ── RIGHT ────────────────────────────────────────────────────────────
     BarSection {
         id: rightSection
         edge: "right"
@@ -338,8 +321,6 @@ PanelWindow {
             id: systemModule
         }
     }
-
-    // ── OTHER MODULES ────────────────────────────────────────────────────────────
 
     ResourceWatcherApp {
         id: sysmonApp
@@ -420,8 +401,6 @@ PanelWindow {
     }
 
 
-    // Borders
-
     InverseRadius {
         id: bottomLeftBorder
         cornerPosition: "bottomLeft"
@@ -432,8 +411,7 @@ PanelWindow {
         }
     }
 
-    // Invisible spacer window — its sole job is to reserve barHeight so that
-    // tiled/maximised windows start below the bar
+    // Reserve barHeight for tiled and maximized windows.
     PanelWindow {
         screen: topPanel.modelData
         visible: !SharedState.vramSavingMode

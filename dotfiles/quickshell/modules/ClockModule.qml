@@ -1,4 +1,3 @@
-// Clock module — Expandable calendar with Google Calendar integration
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
@@ -8,8 +7,6 @@ import "../elements"
 ExpandableModule {
     id: root
 
-
-    // ── Time State (collapsed view) ──────────────────────────────
     property string hours: ""
     property string minutes: ""
     property string seconds: ""
@@ -32,9 +29,8 @@ ExpandableModule {
         }
     }
 
-    // ── Calendar View State ──────────────────────────────────────
     property int viewYear: new Date().getFullYear()
-    property int viewMonth: new Date().getMonth() // 0-indexed: 0 = Jan, 8 = Sep
+    property int viewMonth: new Date().getMonth() // 0-indexed (0 = Jan).
     property string todayDate: formatDateStr(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate())
     property string selectedDate: todayDate
     property var calendarDays: []
@@ -53,7 +49,6 @@ ExpandableModule {
 
     readonly property string viewMonthName: monthNames[viewMonth]
 
-    // Google Calendar State (backed by SharedState)
     readonly property var eventsByDate: SharedState.calendarEventsByDate
     readonly property var eventColorsByDate: SharedState.calendarEventColorsByDate
     readonly property var calendars: SharedState.calendars
@@ -84,7 +79,6 @@ ExpandableModule {
         else root.nextMonth()
     }
 
-    // ── Helper Functions ─────────────────────────────────────────
     function formatDateStr(y, m, d) {
         var mm = m < 10 ? "0" + m : "" + m
         var dd = d < 10 ? "0" + d : "" + d
@@ -124,14 +118,13 @@ ExpandableModule {
         var firstDayOfMonth = new Date(viewYear, viewMonth, 1)
         var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate()
 
-        // Day of week for 1st day (0 is Sunday, convert to Monday = 0)
+        // Convert Sunday=0 to Monday=0.
         var startDayIndex = (firstDayOfMonth.getDay() + 6) % 7
 
         var daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate()
         var prevMonthYear = (viewMonth === 0) ? viewYear - 1 : viewYear
         var prevMonth = (viewMonth === 0) ? 11 : viewMonth - 1
 
-        // Previous month overflow
         for (var p = startDayIndex - 1; p >= 0; p--) {
             var pDay = daysInPrevMonth - p
             var pDateStr = formatDateStr(prevMonthYear, prevMonth + 1, pDay)
@@ -144,7 +137,6 @@ ExpandableModule {
             })
         }
 
-        // Current month days
         for (var d = 1; d <= daysInMonth; d++) {
             var cDateStr = formatDateStr(viewYear, viewMonth + 1, d)
             days.push({
@@ -156,7 +148,7 @@ ExpandableModule {
             })
         }
 
-        // Next month overflow to complete 42 cells (6 full weeks)
+        // Fill remaining cells to 42 (6 weeks).
         var nextMonthYear = (viewMonth === 11) ? viewYear + 1 : viewYear
         var nextMonth = (viewMonth === 11) ? 0 : viewMonth + 1
         var nextDay = 1
@@ -211,7 +203,6 @@ ExpandableModule {
         root.selectedEvents = (root.eventsByDate && root.eventsByDate[root.selectedDate]) ? root.eventsByDate[root.selectedDate] : []
     }
 
-    // ── Collapsed Content inside headerPill ──────────────────────
     pillContent: RowLayout {
         id: clockContent
         anchors.centerIn: parent
@@ -288,9 +279,7 @@ ExpandableModule {
         }
     }
 
-    // ── Expanded Content (Calendar Dropdown) ─────────────────────
     dropdownContent: [
-        // ── Card 1: Month Calendar ───────────────────────────────
         BaseCard {
             id: calendarCard
             Layout.fillWidth: true
@@ -298,7 +287,6 @@ ExpandableModule {
             hasHeader: true
 
             headerContent: [
-                // Prev Month Button
                 HeaderButton {
                     id: prevBtn
                     anchors {
@@ -311,7 +299,6 @@ ExpandableModule {
                     onClicked: root.prevMonth()
                 },
                 
-                // Next Month Button
                 HeaderButton {
                     id: nextBtn
                     anchors {
@@ -324,7 +311,6 @@ ExpandableModule {
                     onClicked: root.nextMonth()
                 },
 
-                // Month & Year Title
                 Text {
                     id: monthTitleText
                     anchors {
@@ -339,7 +325,6 @@ ExpandableModule {
                     font.bold: true
                 },
 
-                // Right action buttons (Today, Refresh, Google Calendar Web)
                 RowLayout {
                     anchors {
                         right: parent.right
@@ -348,7 +333,6 @@ ExpandableModule {
                     }
                     spacing: 6
 
-                    // "Today" button
                     HeaderButton {
                         id: todayBtn
                         label: "Today"
@@ -357,7 +341,6 @@ ExpandableModule {
                         onClicked: root.goToToday()
                     }
 
-                    // Refresh Feed Button (keeps rotation animation)
                     HeaderButton {
                         id: refreshBtn
                         icon: "󰑐"
@@ -378,7 +361,6 @@ ExpandableModule {
                         }
                     }
 
-                    // Google Calendar web shortcut
                     HeaderButton {
                         id: webBtn
                         icon: "󰃭"
@@ -388,7 +370,6 @@ ExpandableModule {
                 }
             ]
 
-            // Calendar Grid Content
             ColumnLayout {
                 id: calGridContent
                 anchors {
@@ -399,7 +380,6 @@ ExpandableModule {
                 }
                 spacing: 5
 
-                // Calendar Legend (showing active calendars and their colors)
                 Flow {
                     Layout.fillWidth: true
                     visible: Boolean(root.calendars && root.calendars.length > 1)
@@ -429,7 +409,6 @@ ExpandableModule {
                     }
                 }
 
-                // Weekday Headers (Mo Tu We Th Fr Sa Su)
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 2
@@ -453,7 +432,6 @@ ExpandableModule {
                     }
                 }
 
-                // 42-day Month Grid
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 7
@@ -503,7 +481,6 @@ ExpandableModule {
                                     Layout.alignment: Qt.AlignHCenter
                                 }
 
-                                // Colored dot indicators for days with events
                                 RowLayout {
                                     spacing: 2
                                     visible: dayCell.hasEvents
@@ -539,7 +516,6 @@ ExpandableModule {
             }
         },
 
-        // ── Card 2: Selected Day Agenda & Events ─────────────────
         BaseCard {
             id: agendaCard
             Layout.fillWidth: true
@@ -555,7 +531,6 @@ ExpandableModule {
                 }
                 spacing: 10
 
-                // Selected Date Header
                 RowLayout {
                     Layout.fillWidth: true
 
@@ -588,7 +563,6 @@ ExpandableModule {
                     }
                 }
 
-                // Events List
                 Repeater {
                     model: root.selectedEvents
                     delegate: Rectangle {
@@ -616,7 +590,6 @@ ExpandableModule {
                             }
                             spacing: 8
 
-                            // Color strip
                             Rectangle {
                                 width: 3
                                 Layout.fillHeight: true
@@ -705,7 +678,6 @@ ExpandableModule {
                     }
                 }
 
-                // Empty state when calendar URL configured but no events today
                 Item {
                     Layout.fillWidth: true
                     implicitHeight: 36
@@ -734,7 +706,6 @@ ExpandableModule {
                     }
                 }
 
-                // Setup state when no Google Calendar URL configured
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: setupCol.implicitHeight + 16
@@ -796,8 +767,6 @@ ExpandableModule {
         }
     ]
 
-    // ── Timers & Background Processes ────────────────────────────
-    // 1-second clock timer
     Timer {
         interval: 1000
         running: !SharedState.vramSavingMode
@@ -815,13 +784,11 @@ ExpandableModule {
         }
     }
 
-    // Browser launcher process for Google Calendar
     Process {
         id: calendarProc
         command: ["zen", "--new-instance", "-P", "Calendar", "https://calendar.google.com"]
     }
 
-    // Component initialization
     Component.onCompleted: {
         updateTime()
         updateCalendarGrid()

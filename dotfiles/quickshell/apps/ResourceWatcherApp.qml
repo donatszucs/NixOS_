@@ -18,7 +18,6 @@ Rectangle {
     color: "transparent"
     clip: true
 
-    // Slide horizontally from the right screen edge
     implicitWidth: expanded ? targetWidth : 0
     Behavior on implicitWidth {
         NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutQuint }
@@ -36,7 +35,6 @@ Rectangle {
         }
     }
 
-    // ── Discovered Hardware Sensor Paths ─────────────────────────
     property string cpuTempPath: ""
     property string cpuPowerKind: ""
     property string cpuPowerPath: ""
@@ -48,7 +46,6 @@ Rectangle {
     property string amdTempPath: ""
     property string amdPowerPath: ""
 
-    // ── Live Metric State ────────────────────────────────────────
     property string cpuUsage: "0.0%"
     property real cpuPercent: 0
     property real cpuTempC: 0
@@ -73,7 +70,6 @@ Rectangle {
     property real gpuPowerLimitW: 0
     property bool hasGpuPower: false
 
-    // Delta-calculation baselines
     property real _prevCpuTotal: -1
     property real _prevCpuActive: -1
     property real _prevRaplUj: -1
@@ -162,6 +158,7 @@ Rectangle {
         }
     }
 
+    // Take a fast second sample so delta metrics populate without waiting 1s.
     Timer {
         id: warmupTimer
         interval: 250
@@ -185,7 +182,6 @@ Rectangle {
         sensorDiscoveryProc.running = true;
     }
 
-    // ── One-Time Hardware Sensor Discovery ───────────────────────
     Process {
         id: sensorDiscoveryProc
         command: [
@@ -305,7 +301,6 @@ Rectangle {
         }
     }
 
-    // ── Zero-Fork Native FileView Readers ────────────────────────
     FileView {
         id: procStatView
         path: "/proc/stat"
@@ -439,7 +434,6 @@ Rectangle {
         }
     }
 
-    // ── AMD Sysfs GPU Fallback Readers ───────────────────────────
     FileView {
         id: amdBusyView
         path: sysmonPanel.gpuBackend === "amd" ? sysmonPanel.amdBusyPath : ""
@@ -520,7 +514,6 @@ Rectangle {
         }
     }
 
-    // ── Persistent Streaming NVIDIA Telemetry ────────────────────
     Process {
         id: nvidiaProc
         running: sysmonPanel.expanded && !SharedState.vramSavingMode && sysmonPanel.gpuBackend === "nvidia"
@@ -568,7 +561,6 @@ Rectangle {
         }
     }
 
-    // ── Side Drawer UI ───────────────────────────────────────────
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
