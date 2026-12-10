@@ -4,7 +4,7 @@ import QtQuick
 QtObject {
     id: theme
     readonly property color palettePaper:        '#e5c2f7'
-    readonly property color paletteInk:          '#1f1f1f'
+    readonly property color paletteInk:          '#2a2a2a'
 
     readonly property color textPrimary:  palettePaper
     readonly property color textDark:     paletteInk

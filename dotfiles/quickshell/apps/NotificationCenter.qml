@@ -212,7 +212,7 @@ Item {
 
                 color: showCenterChrome ? defaultColor : "transparent"
                 clip: showCenterChrome
-                shadowEnabled: false
+                shadowEnabled: showCenterChrome
 
                 opacity: notifCenter.isCardOpen ? 1.0 : 0.0
                 visible: opacity > 0
