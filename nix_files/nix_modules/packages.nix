@@ -133,17 +133,7 @@
     inputs.playit-nixos-module.packages."${pkgs.stdenv.hostPlatform.system}".playit
     spotify
     pkgs.vesktop
-    # Workaround for nixpkgs discord 1.0.171 missing localModulesRoot in build_info.json
-    (discord.override {
-      unwrappedDiscord = discord.unwrappedDiscord.overrideAttrs (old: {
-        postInstall = (old.postInstall or "") + ''
-          ${jq}/bin/jq --arg root "$out/opt/Discord/modules" \
-            '. + { disableUpdater: true, localModulesRoot: $root }' \
-            "$out/opt/Discord/resources/build_info.json" > "$out/opt/Discord/resources/build_info.json.tmp"
-          mv "$out/opt/Discord/resources/build_info.json.tmp" "$out/opt/Discord/resources/build_info.json"
-        '';
-      });
-    })
+    discord
     qalculate-gtk
     texliveSmall
     teams-for-linux

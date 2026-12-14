@@ -36,7 +36,7 @@ QtObject {
         readonly property color base:   theme.palettePaper
         readonly property color text:   theme.paletteInk
         readonly property color border: Qt.rgba(base.r, base.g, base.b, 0.8)
-        readonly property color pill:   Qt.darker(base, 1.4)
+        readonly property color pill:   base
     }
 
     readonly property QtObject red: QtObject {
