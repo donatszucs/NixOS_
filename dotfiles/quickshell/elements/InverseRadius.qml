@@ -17,11 +17,11 @@ Item {
 
     property real size: minRadius
     property real sizeH: _isProportionalH
-        ? Theme.inverseRadiusSide(sideLength, sideMaxLength, minRadius)
-        : (_isProportionalV ? Theme.inverseRadiusBase(sideLength, minRadius) : size)
+        ? Math.round(Theme.inverseRadiusSide(sideLength, sideMaxLength, minRadius))
+        : (_isProportionalV ? Math.round(Theme.inverseRadiusBase(sideLength, minRadius)) : size)
     property real sizeV: _isProportionalV
-        ? Theme.inverseRadiusSide(sideLength, sideMaxLength, minRadius)
-        : (_isProportionalH ? Theme.inverseRadiusBase(sideLength, minRadius) : size)
+        ? Math.round(Theme.inverseRadiusSide(sideLength, sideMaxLength, minRadius))
+        : (_isProportionalH ? Math.round(Theme.inverseRadiusBase(sideLength, minRadius)) : size)
     property int animationDuration: Theme.verticalDuration
     // Set false to bind width/height externally without built-in animation.
     property bool animated: true

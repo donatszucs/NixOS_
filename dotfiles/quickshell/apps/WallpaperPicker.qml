@@ -13,8 +13,8 @@ import "../elements"
 Rectangle {
     id: wallpaperPanel
     
-    property real targetWidth: 530
-    property real targetHeight: 900
+    property real targetWidth: 500
+    property real targetHeight: 800
     property bool expanded: false
 
     color: "transparent"
@@ -99,7 +99,7 @@ Rectangle {
                             text: (mainCard.currentRealIndex + 1) + " / " + folderModel.count
                             color: Theme.statusBlue
                             font.family: Theme.font
-                            font.pixelSize: Theme.fontSize * 0.7
+                            font.pixelSize: Math.round(Theme.fontSize * 0.7)
                             font.bold: true
                         }
                     },
@@ -239,13 +239,13 @@ Rectangle {
 
                             Item {
                                 id: delegateWrapper
-                                width: 430
-                                height: 215
-                                anchors.right: parent.right
-                                anchors.rightMargin: 25
+                                width: 448
+                                height: 224
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.verticalCenter: parent.verticalCenter
 
-                                scale: 1.0 - 0.16 * delegateRoot.absDist
-                                    + Math.max(0, 1.0 - delegateRoot.absCenterDist / 70) * 0.04
+                                scale: 1.0 - 0.155 * delegateRoot.absDist
+                                    - Math.min(1.0, delegateRoot.absCenterDist / 70) * 0.038
 
                                 transform: Translate {
                                     y: -Math.pow(delegateRoot.effectiveNormDist, 3) * 52
@@ -255,23 +255,24 @@ Rectangle {
                                     id: cardContainer
                                     anchors.fill: parent
 
-                                    layer.enabled: true
-                                    layer.smooth: true
-                                    layer.effect: MultiEffect {
-                                        brightness: -delegateRoot.absDist * 0.35 + (mouseArea.containsMouse ? 0.04 : 0.0)
-                                        contrast: -delegateRoot.absDist * 0.4
+                                    OuterShadow {
+                                        z: -1
+                                        radius: Theme.cardItemRadius
                                         shadowEnabled: true
                                         shadowColor: delegateRoot.isCurrent ? Qt.rgba(0, 0, 0, 0.75) : Qt.rgba(0, 0, 0, 0.35)
                                         shadowBlur: delegateRoot.isCurrent ? 0.9 : 0.4
                                         shadowVerticalOffset: delegateRoot.isCurrent ? 5 : 2
                                         shadowHorizontalOffset: 0
+                                        contactShadowOpacity: 0
                                     }
 
                                     Image {
                                         id: preview
                                         anchors.fill: parent
-                                        sourceSize.width: 500
+                                        sourceSize.width: 900
                                         asynchronous: true
+                                        smooth: true
+                                        mipmap: true
                                         source: delegateRoot.fileUrl
                                         fillMode: Image.PreserveAspectCrop
                                         visible: false
@@ -283,6 +284,8 @@ Rectangle {
                                         anchors.fill: parent
                                         maskEnabled: true
                                         maskSource: maskItem
+                                        brightness: -delegateRoot.absDist * 0.35 + (mouseArea.containsMouse ? 0.04 : 0.0)
+                                        contrast: -delegateRoot.absDist * 0.4
                                         opacity: 1.0 - 0.35 * delegateRoot.absDist
                                     }
 
@@ -319,7 +322,7 @@ Rectangle {
                                         anchors.bottomMargin: 10
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         height: 30
-                                        width: Math.min(parent.width - 32, pillRow.implicitWidth + 24)
+                                        width: Math.ceil(Math.min(parent.width - 32, pillRow.implicitWidth + 24) / 2) * 2
                                         opacity: Math.max(0.0, 1.0 - delegateRoot.absCenterDist / 50)
                                         visible: opacity > 0
 

@@ -44,7 +44,7 @@ Rectangle {
 
     implicitWidth: expanded ? targetWidth : 0
     Behavior on implicitWidth { NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutQuint } }
-    implicitHeight: targetHeight + targetHeight / 8
+    implicitHeight: Math.round((targetHeight + targetHeight / 8) / 2) * 2
 
     Process {
         id: fetchCliphist
@@ -340,7 +340,7 @@ Rectangle {
                                 : (clipboardPanel.allItems.length + (clipboardPanel.allItems.length === 1 ? " item" : " items"))
                             color: Theme.statusBlue
                             font.family: Theme.font
-                            font.pixelSize: Theme.fontSize * 0.7
+                            font.pixelSize: Math.round(Theme.fontSize * 0.7)
                             font.bold: true
                         }
                     },
@@ -613,6 +613,7 @@ Rectangle {
                                                 fillMode: Image.PreserveAspectCrop
                                                 asynchronous: true
                                                 smooth: true
+                                                mipmap: true
                                                 visible: false
                                             }
 
