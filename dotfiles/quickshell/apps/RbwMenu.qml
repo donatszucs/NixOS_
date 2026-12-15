@@ -157,6 +157,7 @@ Rectangle {
 
             BaseCard {
                 id: mainCard
+                shadowEnabled: false
                 anchors.fill: parent
                 anchors.margins: Theme.cardMargin
                 hasHeader: true
@@ -269,26 +270,17 @@ Rectangle {
                         clip: true
 
                         Item {
-                            id: resultsMask
+                            id: resultsClipWrapper
                             anchors.fill: parent
-                            visible: false
-                            layer.enabled: true
+                            layer.enabled: resultsClipWrapper.visible && resultsClipWrapper.width > 1 && resultsClipWrapper.height > 1
                             layer.smooth: true
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Theme.cardItemRadius
-                                color: "black"
-                            }
-                        }
-
-                        Item {
-                            anchors.fill: parent
-                            layer.enabled: true
-                            layer.smooth: true
-                            layer.effect: MultiEffect {
-                                maskEnabled: true
-                                maskSource: resultsMask
+                            layer.effect: ShaderEffect {
+                                fragmentShader: Qt.resolvedUrl("../elements/shaders/rounded_clip.frag.qsb")
+                                property vector2d itemSize: Qt.vector2d(resultsClipWrapper.width, resultsClipWrapper.height)
+                                property vector2d uvScale: Qt.vector2d(1.0, 1.0)
+                                property real radius: Theme.cardItemRadius
+                                property real brightness: 0.0
+                                property real contrast: 0.0
                             }
 
                             ListView {

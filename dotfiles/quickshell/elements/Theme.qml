@@ -171,6 +171,11 @@ QtObject {
     readonly property real moduleHeight: 36
     readonly property real listHeight: 50
     readonly property real moduleOpacity: 0.85
+    readonly property color shadowColor:          Qt.rgba(0, 0, 0, 0.55)
+    readonly property real  shadowAmbientOpacity: 0.65
+    readonly property real  shadowBlurScale:      16.0
+    readonly property real  shadowContactOpacity: 0.16
+    readonly property real  shadowContactBlur:    6.0
     readonly property int moduleEdgeRadius: 18
     readonly property real bezierCircleK: 0.44771525
     readonly property real inverseRadiusSideRatio: 0.45 // Protruding-side arm length ratio.

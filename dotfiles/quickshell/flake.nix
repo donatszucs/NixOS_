@@ -186,6 +186,7 @@
               udev
               nodejs
               quickshell
+              qt6.qtshadertools
             ];
           };
         }

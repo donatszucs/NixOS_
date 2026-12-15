@@ -155,35 +155,18 @@ ModuleButton {
         Behavior on color {
             ColorAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic }
         }
+    }
 
-        layer.enabled: launcherModule.shadowEnabled
-        layer.smooth: true
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowHorizontalOffset: 0
-
-            property real shadowPulse: 1.0
-
-            SequentialAnimation on shadowPulse {
-                loops: Animation.Infinite
-                running: launcherModule.expanded && !SharedState.vramSavingMode
-
-                NumberAnimation { 
-                    to: 0.3
-                    duration: 1000
-                    easing.type: Easing.InOutSine 
-                }
-                NumberAnimation { 
-                    to: 1.0
-                    duration: 1500
-                    easing.type: Easing.InOutSine 
-                }
-            }
-
-            shadowBlur: launcherModule.expanded ? (0.5 + shadowPulse * 1.5) : 1.0
-            shadowVerticalOffset: launcherModule.expanded ? (2 + shadowPulse * 2) : 4
-            shadowColor: Qt.rgba(launcherModule.shadowColor.r, launcherModule.shadowColor.g, launcherModule.shadowColor.b, (launcherModule.expanded ? 0.8 * shadowPulse : launcherModule.shadowColor.a))
-        }
+    OuterShadow {
+        z: -2
+        radius: launcherModule.radius
+        shadowEnabled: launcherModule.shadowEnabled
+        shadowColor: launcherModule.shadowColor
+        ambientEnabled: true
+        contactShadowOpacity: 0
+        shadowBlur: launcherModule.expanded ? 1.4 : 1.0
+        shadowVerticalOffset: 4
+        shadowHorizontalOffset: 0
     }
 
     function filterApps(query) {
@@ -252,6 +235,7 @@ ModuleButton {
     BaseCard {
         id: launcherCard
         anchors.fill: parent
+        shadowEnabled: false
         clip: launcherModule.activeDragCount === 0
         radius: launcherModule.radius
         hasHeader: true
@@ -496,24 +480,15 @@ ModuleButton {
                 color: "transparent"
                 radius: Theme.cardItemRadius
                 clip: true
-                layer.enabled: true
+                layer.enabled: appListRect.visible && appListRect.width > 1 && appListRect.height > 1
                 layer.smooth: true
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: appListMask
-                }
-
-                Item {
-                    id: appListMask
-                    anchors.fill: parent
-                    visible: false
-                    layer.enabled: true
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: appListRect.radius
-                        color: "black"
-                    }
+                layer.effect: ShaderEffect {
+                    fragmentShader: Qt.resolvedUrl("../elements/shaders/rounded_clip.frag.qsb")
+                    property vector2d itemSize: Qt.vector2d(appListRect.width, appListRect.height)
+                    property vector2d uvScale: Qt.vector2d(1.0, 1.0)
+                    property real radius: appListRect.radius
+                    property real brightness: 0.0
+                    property real contrast: 0.0
                 }
 
                 ListView {

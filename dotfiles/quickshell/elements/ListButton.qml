@@ -50,6 +50,7 @@ Item {
     property int    rightPadding: 10
 
     property bool   shadowEnabled: false
+    property bool   shadowAmbientEnabled: true
     property color  shadowColor: Qt.rgba(0, 0, 0, 0.55)
     property real   shadowBlur: 0.8
     property real   shadowVerticalOffset: 2
@@ -127,6 +128,7 @@ Item {
         id: shadowLoader
         z: -1
         shadowEnabled: root.shadowEnabled
+        ambientEnabled: root.shadowAmbientEnabled
         shadowColor: root.shadowColor
         shadowBlur: root.shadowBlur
         shadowVerticalOffset: root.shadowVerticalOffset
@@ -153,15 +155,6 @@ Item {
         antialiasing: true
         smooth: true
         preferredRendererType: Shape.CurveRenderer
-
-        // 2x padded supersampled texture prevents scaling artifacts during hover/press animation.
-        layer.enabled: visible
-        layer.smooth: true
-        layer.mipmap: true
-        layer.textureSize: Qt.size(
-            Math.max(1, Math.min(2048, Math.round(width * 2))),
-            Math.max(1, Math.min(2048, Math.round(height * 2)))
-        )
 
         readonly property real ox: pad
         readonly property real oy: pad

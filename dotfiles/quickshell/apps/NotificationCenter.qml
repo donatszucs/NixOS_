@@ -354,33 +354,21 @@ Item {
                 ]
 
                 Item {
-                    id: contentMask
-                    anchors.fill: mainContentArea
-                    visible: false
-                    layer.enabled: card.showCenterChrome
-                    layer.smooth: true
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.leftMargin: card.frameWidth
-                        anchors.rightMargin: card.frameWidth
-                        anchors.bottomMargin: card.frameWidth
-                        color: "black"
-                        radius: Math.max(0, card.radius - card.frameWidth)
-                    }
-                }
-
-                Item {
                     id: mainContentArea
                     anchors.top: card.headerBar.bottom
                     anchors.bottom: parent.bottom
                     anchors.left: parent.left
                     anchors.right: parent.right
 
-                    layer.enabled: card.showCenterChrome
+                    layer.enabled: card.showCenterChrome && mainContentArea.width > 1 && mainContentArea.height > 1
                     layer.smooth: true
-                    layer.effect: MultiEffect {
-                        maskEnabled: card.showCenterChrome
-                        maskSource: contentMask
+                    layer.effect: ShaderEffect {
+                        fragmentShader: Qt.resolvedUrl("../elements/shaders/rounded_clip.frag.qsb")
+                        property vector2d itemSize: Qt.vector2d(mainContentArea.width, mainContentArea.height)
+                        property vector2d uvScale: Qt.vector2d(1.0, 1.0)
+                        property real radius: Math.max(0, card.radius - card.frameWidth)
+                        property real brightness: 0.0
+                        property real contrast: 0.0
                     }
 
                     Item {
@@ -610,27 +598,20 @@ Item {
                         visible: false
                     }
 
-                    Item {
-                        id: sentImageMask
+                    ShaderEffect {
                         anchors.fill: parent
-                        visible: false
-                        layer.enabled: true
-                        layer.smooth: true
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: sentImageBox.radius
-                            color: "black"
-                            antialiasing: true
-                        }
-                    }
-
-                    MultiEffect {
-                        anchors.fill: parent
-                        source: sentImageRaw
-                        maskEnabled: true
-                        maskSource: sentImageMask
+                        fragmentShader: Qt.resolvedUrl("../elements/shaders/rounded_clip.frag.qsb")
                         visible: sentImageRaw.status === Image.Ready
+                        property var source: sentImageRaw
+                        readonly property real _srcAspect: (sentImageRaw.implicitWidth > 0 && sentImageRaw.implicitHeight > 0) ? (sentImageRaw.implicitWidth / sentImageRaw.implicitHeight) : 1.0
+                        readonly property real _dstAspect: (width > 0 && height > 0) ? (width / height) : 1.0
+                        property vector2d itemSize: Qt.vector2d(width, height)
+                        property vector2d uvScale: _srcAspect > _dstAspect
+                            ? Qt.vector2d(_dstAspect / _srcAspect, 1.0)
+                            : Qt.vector2d(1.0, _srcAspect / _dstAspect)
+                        property real radius: sentImageBox.radius
+                        property real brightness: 0.0
+                        property real contrast: 0.0
                     }
 
                     MouseArea {

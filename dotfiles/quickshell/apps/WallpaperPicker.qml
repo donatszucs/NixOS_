@@ -13,7 +13,7 @@ import "../elements"
 Rectangle {
     id: wallpaperPanel
     
-    property real targetWidth: 500
+    property real targetWidth: 520
     property real targetHeight: 800
     property bool expanded: false
 
@@ -74,6 +74,7 @@ Rectangle {
 
             BaseCard {
                 id: mainCard
+                shadowEnabled: false
                 anchors.fill: parent
                 anchors.margins: Theme.cardMargin
                 hasHeader: true
@@ -278,29 +279,22 @@ Rectangle {
                                         visible: false
                                     }
 
-                                    MultiEffect {
+                                    ShaderEffect {
                                         id: previewMasked
-                                        source: preview
                                         anchors.fill: parent
-                                        maskEnabled: true
-                                        maskSource: maskItem
-                                        brightness: -delegateRoot.absDist * 0.35 + (mouseArea.containsMouse ? 0.04 : 0.0)
-                                        contrast: -delegateRoot.absDist * 0.4
+                                        fragmentShader: Qt.resolvedUrl("../elements/shaders/rounded_clip.frag.qsb")
+                                        visible: preview.status === Image.Ready
+                                        property var source: preview
+                                        readonly property real _srcAspect: (preview.implicitWidth > 0 && preview.implicitHeight > 0) ? (preview.implicitWidth / preview.implicitHeight) : 1.0
+                                        readonly property real _dstAspect: (width > 0 && height > 0) ? (width / height) : 1.0
+                                        property vector2d itemSize: Qt.vector2d(width, height)
+                                        property vector2d uvScale: _srcAspect > _dstAspect
+                                            ? Qt.vector2d(_dstAspect / _srcAspect, 1.0)
+                                            : Qt.vector2d(1.0, _srcAspect / _dstAspect)
+                                        property real radius: Theme.cardItemRadius
+                                        property real brightness: -delegateRoot.absDist * 0.35 + (mouseArea.containsMouse ? 0.04 : 0.0)
+                                        property real contrast: -delegateRoot.absDist * 0.4
                                         opacity: 1.0 - 0.35 * delegateRoot.absDist
-                                    }
-
-                                    Item {
-                                        id: maskItem
-                                        anchors.fill: parent
-                                        visible: false
-                                        layer.enabled: true
-                                        layer.smooth: true
-
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            radius: Theme.cardItemRadius
-                                            color: "black"
-                                        }
                                     }
 
                                     Rectangle {

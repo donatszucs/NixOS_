@@ -109,12 +109,6 @@ ExpandableModule {
                     height: 130
                     anchors.centerIn: parent
 
-                    Connections {
-                        target: SharedState
-                        function onLightHueChanged()        { colorWheel.requestPaint() }
-                        function onLightSaturationChanged() { colorWheel.requestPaint() }
-                    }
-
                     Component.onCompleted: requestPaint()
 
                     onPaint: {
@@ -141,22 +135,20 @@ ExpandableModule {
                             ctx.fillStyle = grad
                             ctx.fill()
                         }
+                    }
 
-                        var selAngle = SharedState.lightHue * Math.PI / 180
-                        var selDist  = (SharedState.lightSaturation / 100) * r
-                        var selX = cx + Math.cos(selAngle) * selDist
-                        var selY = cy + Math.sin(selAngle) * selDist
-
-                        ctx.beginPath()
-                        ctx.arc(selX, selY, 5, 0, Math.PI * 2)
-                        ctx.strokeStyle = "#2a202f"
-                        ctx.lineWidth   = 2
-                        ctx.stroke()
-
-                        ctx.beginPath()
-                        ctx.arc(selX, selY, 3.5, 0, Math.PI * 2)
-                        ctx.fillStyle = "rgba(255,255,255,0.9)"
-                        ctx.fill()
+                    Rectangle {
+                        readonly property real r: Math.min(colorWheel.width, colorWheel.height) / 2 - 2
+                        readonly property real rad: SharedState.lightHue * Math.PI / 180
+                        readonly property real dist: (SharedState.lightSaturation / 100) * r
+                        width: 10
+                        height: 10
+                        radius: 5
+                        x: colorWheel.width / 2 + Math.cos(rad) * dist - width / 2
+                        y: colorWheel.height / 2 + Math.sin(rad) * dist - height / 2
+                        color: Qt.rgba(1, 1, 1, 0.9)
+                        border.width: 2
+                        border.color: "#2a202f"
                     }
 
                     MouseArea {

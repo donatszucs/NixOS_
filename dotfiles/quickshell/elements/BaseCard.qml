@@ -29,7 +29,7 @@ Item {
     property real shadowVerticalOffset: 2
     property real shadowHorizontalOffset: 0
 
-    layer.enabled: shadowEnabled
+    layer.enabled: shadowEnabled && visible && width > 1 && height > 1
     layer.smooth: true
     layer.effect: MultiEffect {
         shadowEnabled: root.shadowEnabled
@@ -61,33 +61,14 @@ Item {
     property alias iconText: headerIconText
     property alias headerControlRow: headerControlRow
 
-    Shape {
+    Rectangle {
         id: bgShape
         anchors.fill: parent
         z: -1
         visible: width > 1 && height > 1 && root._hasChrome
+        radius: Math.max(0, Math.min(root.radius, height / 2, width / 2))
+        color: root.color
         antialiasing: true
-        smooth: true
-        preferredRendererType: Shape.CurveRenderer
-
-        readonly property real w: width
-        readonly property real h: height
-        readonly property real r: Math.max(0, Math.min(root.radius, h / 2, w / 2))
-
-        ShapePath {
-            fillColor: root.color
-            strokeColor: "transparent"
-            strokeWidth: 0
-            startX: bgShape.r; startY: 0
-            PathLine { x: bgShape.w - bgShape.r; y: 0 }
-            PathArc  { x: bgShape.w; y: bgShape.r; radiusX: bgShape.r; radiusY: bgShape.r }
-            PathLine { x: bgShape.w; y: bgShape.h - bgShape.r }
-            PathArc  { x: bgShape.w - bgShape.r; y: bgShape.h; radiusX: bgShape.r; radiusY: bgShape.r }
-            PathLine { x: bgShape.r; y: bgShape.h }
-            PathArc  { x: 0; y: bgShape.h - bgShape.r; radiusX: bgShape.r; radiusY: bgShape.r }
-            PathLine { x: 0; y: bgShape.r }
-            PathArc  { x: bgShape.r; y: 0; radiusX: bgShape.r; radiusY: bgShape.r }
-        }
     }
 
     Shape {

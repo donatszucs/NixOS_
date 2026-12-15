@@ -426,7 +426,7 @@ ExpandableModule {
 
     Timer {
         id: positionTimer
-        interval: 350
+        interval: nowPlayingModule.bodyExpanded ? 250 : 1000
         running: !SharedState.vramSavingMode && nowPlayingModule.currentPlayer !== null && nowPlayingModule.currentPlayer.isPlaying
         repeat: true
         onTriggered: {
@@ -479,7 +479,7 @@ ExpandableModule {
         progress: nowPlayingModule.trackLength > 0
             ? Math.max(0.0, Math.min(1.0, nowPlayingModule.currentPosition / nowPlayingModule.trackLength))
             : 0.0
-        animateProgress: !nowPlayingModule.scrubbing && collapsedProgressBorder.visible
+        animateProgress: false
         animationDuration: 350
         animationEasing: Easing.Linear
         accentColor: Theme.palettePaper
@@ -508,7 +508,7 @@ ExpandableModule {
         transformOrigin: Item.Center
         scale: nowPlayingModule.headerPill.pillScale
 
-        layer.enabled: true
+        layer.enabled: !SharedState.vramSavingMode
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: Qt.rgba(0, 0, 0, 0.85)

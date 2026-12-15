@@ -593,6 +593,7 @@ Rectangle {
 
             BaseCard {
                 id: mainCard
+                shadowEnabled: false
                 anchors {
                     top: parent.top
                     bottom: parent.bottom

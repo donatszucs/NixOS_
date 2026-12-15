@@ -19,6 +19,7 @@ ModuleButton {
     signal dismissPreview(string address)
 
     property bool shadowEnabled: true
+    property bool shadowAmbientEnabled: false
     property real shadowBlur: 1.0
     property real shadowVerticalOffset: 3
     property real shadowHorizontalOffset: 0
@@ -312,6 +313,7 @@ ModuleButton {
         clip: false
 
         shadowEnabled: root.shadowEnabled
+        shadowAmbientEnabled: root.shadowAmbientEnabled
         shadowBlur: root.shadowBlur
         shadowVerticalOffset: root.shadowVerticalOffset
         shadowHorizontalOffset: root.shadowHorizontalOffset

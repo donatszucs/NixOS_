@@ -1,6 +1,5 @@
 // Mask out the target interior so shadows do not darken translucent surfaces.
 import QtQuick
-import QtQuick.Effects
 
 Loader {
     id: root
@@ -15,29 +14,30 @@ Loader {
     property real bottomRightRadius: radius
 
     property bool shadowEnabled: true
-    property color shadowColor: Qt.rgba(0, 0, 0, 0.85)
+    property color shadowColor: Theme.shadowColor
 
     property bool ambientEnabled: true
+    property real ambientOpacity: Theme.shadowAmbientOpacity
     property real shadowBlur: 1.0
     property real shadowSpread: 0
     property real shadowVerticalOffset: 3
     property real shadowHorizontalOffset: 0
 
-    property real contactShadowOpacity: 0.2
-    property real contactShadowBlur: 4
+    property real contactShadowOpacity: Theme.shadowContactOpacity
+    property real contactShadowBlur: Theme.shadowContactBlur
     property real contactShadowSpread: 0.5
     property real contactShadowVerticalOffset: 1
     property real contactShadowHorizontalOffset: 0
 
-    readonly property bool _hasAmbient: ambientEnabled && shadowColor.a > 0.001
+    readonly property bool _hasAmbient: ambientEnabled && ambientOpacity > 0.001 && shadowColor.a > 0.001
     readonly property bool _hasContact: contactShadowOpacity > 0.001 && shadowColor.a > 0.001
 
-    readonly property real _ambientBlurPx: Math.max(4, shadowBlur * 10)
+    readonly property real _ambientBlurPx: Math.max(6, shadowBlur * Theme.shadowBlurScale)
     readonly property real _ambientExtent: _hasAmbient
-        ? (_ambientBlurPx + Math.abs(shadowSpread) + Math.max(Math.abs(shadowHorizontalOffset), Math.abs(shadowVerticalOffset)))
+        ? (_ambientBlurPx * 2.1 + Math.abs(shadowSpread) + Math.max(Math.abs(shadowHorizontalOffset), Math.abs(shadowVerticalOffset)))
         : 0
     readonly property real _contactExtent: _hasContact
-        ? (contactShadowBlur + Math.abs(contactShadowSpread) + Math.max(Math.abs(contactShadowHorizontalOffset), Math.abs(contactShadowVerticalOffset)))
+        ? (contactShadowBlur * 2.1 + Math.abs(contactShadowSpread) + Math.max(Math.abs(contactShadowHorizontalOffset), Math.abs(contactShadowVerticalOffset)))
         : 0
 
     readonly property real pad: Math.ceil(Math.max(_ambientExtent, _contactExtent) + 4)
@@ -56,78 +56,22 @@ Loader {
     width: targetWidth + pad * 2
     height: targetHeight + pad * 2
 
-    sourceComponent: Item {
-        Item {
-            id: shadowSource
-            anchors.fill: parent
-            visible: false
-            layer.enabled: root.visible
-            layer.smooth: true
+    sourceComponent: ShaderEffect {
+        anchors.fill: parent
+        fragmentShader: Qt.resolvedUrl("shaders/outer_shadow.frag.qsb")
 
-            RectangularShadow {
-                visible: root._hasAmbient
-                x: root.pad
-                y: root.pad
-                width: root.targetWidth
-                height: root.targetHeight
-                offset.x: root.shadowHorizontalOffset
-                offset.y: root.shadowVerticalOffset
-                topLeftRadius: root.rTL
-                topRightRadius: root.rTR
-                bottomLeftRadius: root.rBL
-                bottomRightRadius: root.rBR
-                blur: root._ambientBlurPx
-                spread: root.shadowSpread
-                color: root.shadowColor
-            }
-
-            RectangularShadow {
-                visible: root._hasContact
-                x: root.pad
-                y: root.pad
-                width: root.targetWidth
-                height: root.targetHeight
-                offset.x: root.contactShadowHorizontalOffset
-                offset.y: root.contactShadowVerticalOffset
-                topLeftRadius: root.rTL
-                topRightRadius: root.rTR
-                bottomLeftRadius: root.rBL
-                bottomRightRadius: root.rBR
-                blur: root.contactShadowBlur
-                spread: root.contactShadowSpread
-                color: Qt.rgba(root.shadowColor.r, root.shadowColor.g, root.shadowColor.b, root.shadowColor.a * root.contactShadowOpacity)
-            }
-        }
-
-        Item {
-            id: shadowCutout
-            anchors.fill: parent
-            visible: false
-            layer.enabled: root.visible
-            layer.smooth: true
-            layer.samples: 4
-
-            Rectangle {
-                x: root.pad
-                y: root.pad
-                width: root.targetWidth
-                height: root.targetHeight
-                topLeftRadius: root.rTL
-                topRightRadius: root.rTR
-                bottomLeftRadius: root.rBL
-                bottomRightRadius: root.rBR
-                color: "white"
-                antialiasing: true
-            }
-        }
-
-        MultiEffect {
-            anchors.fill: parent
-            source: shadowSource
-            autoPaddingEnabled: false
-            maskEnabled: true
-            maskSource: shadowCutout
-            maskInverted: true
-        }
+        property color shadowColor: root.shadowColor
+        property vector4d radii: Qt.vector4d(root.rBR, root.rTR, root.rBL, root.rTL)
+        property vector2d totalSize: Qt.vector2d(root.width, root.height)
+        property vector2d halfSize: Qt.vector2d(root.targetWidth * 0.5, root.targetHeight * 0.5)
+        property vector2d ambientOffset: Qt.vector2d(root.shadowHorizontalOffset, root.shadowVerticalOffset)
+        property vector2d contactOffset: Qt.vector2d(root.contactShadowHorizontalOffset, root.contactShadowVerticalOffset)
+        property real ambientBlur: root._ambientBlurPx
+        property real ambientSpread: root.shadowSpread
+        property real ambientEnabled: root._hasAmbient ? 1.0 : 0.0
+        property real ambientOpacity: root.ambientOpacity
+        property real contactBlur: root.contactShadowBlur
+        property real contactSpread: root.contactShadowSpread
+        property real contactOpacity: root._hasContact ? root.contactShadowOpacity : 0.0
     }
 }

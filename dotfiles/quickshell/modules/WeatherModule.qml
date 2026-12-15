@@ -458,27 +458,19 @@ ExpandableModule {
                                     x: -Math.pow(delegateRoot.effectiveNormDist, 3) * 100
                                 }
                                 
+                                RectangularShadow {
+                                    z: -1
+                                    anchors.fill: cardBg
+                                    radius: cardBg.radius
+                                    blur: 10
+                                    color: Qt.rgba(0, 0, 0, 0.55)
+                                }
+
                                 Rectangle {
                                     id: cardBg
                                     anchors.fill: parent
-                                    color: Qt.darker(Theme.palettePaper, 1.1)
+                                    color: Qt.darker(Theme.palettePaper, 1.1 + delegateRoot.absDist * 0.55)
                                     radius: Theme.cardItemRadius
-
-                                    layer.enabled: true
-                                    layer.smooth: true
-                                    layer.effect: MultiEffect {
-                                        brightness: -delegateRoot.absDist * 0.3
-                                        contrast: -delegateRoot.absDist * 0.7
-                                        shadowEnabled: true
-                                        shadowColor: Qt.rgba(0, 0, 0, 0.6)
-                                        shadowBlur: 0.8
-                                        shadowVerticalOffset: 0
-                                        shadowHorizontalOffset: 0
-
-                                        Behavior on shadowColor {
-                                            ColorAnimation { duration: 150 }
-                                        }
-                                    }
                                 }
                                 
                                 ColumnLayout {

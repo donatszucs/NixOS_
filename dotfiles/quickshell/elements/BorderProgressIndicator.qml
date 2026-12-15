@@ -131,15 +131,6 @@ Item {
         antialiasing: true
         smooth: true
 
-        // 2x padded supersampled layer prevents Shape.CurveRenderer scaling artifacts.
-        layer.enabled: root.visible && width > 1 && height > 1
-        layer.smooth: true
-        layer.mipmap: true
-        layer.textureSize: Qt.size(
-            Math.max(1, Math.min(2048, Math.round(width * 2))),
-            Math.max(1, Math.min(2048, Math.round(height * 2)))
-        )
-
         TracePath {
             strokeWidth: root.trackWidth
             capStyle: ShapePath.FlatCap

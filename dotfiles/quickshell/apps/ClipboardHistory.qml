@@ -318,6 +318,7 @@ Rectangle {
 
             BaseCard {
                 id: mainCard
+                shadowEnabled: false
                 anchors.fill: parent
                 anchors.margins: Theme.cardMargin
                 hasHeader: true
@@ -467,26 +468,17 @@ Rectangle {
                         clip: true
 
                         Item {
-                            id: listMask
+                            id: listClipWrapper
                             anchors.fill: parent
-                            visible: false
-                            layer.enabled: true
+                            layer.enabled: listClipWrapper.visible && listClipWrapper.width > 1 && listClipWrapper.height > 1
                             layer.smooth: true
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Theme.cardItemRadius
-                                color: "black"
-                            }
-                        }
-
-                        Item {
-                            anchors.fill: parent
-                            layer.enabled: true
-                            layer.smooth: true
-                            layer.effect: MultiEffect {
-                                maskEnabled: true
-                                maskSource: listMask
+                            layer.effect: ShaderEffect {
+                                fragmentShader: Qt.resolvedUrl("../elements/shaders/rounded_clip.frag.qsb")
+                                property vector2d itemSize: Qt.vector2d(listClipWrapper.width, listClipWrapper.height)
+                                property vector2d uvScale: Qt.vector2d(1.0, 1.0)
+                                property real radius: Theme.cardItemRadius
+                                property real brightness: 0.0
+                                property real contrast: 0.0
                             }
 
                             ListView {
@@ -618,26 +610,20 @@ Rectangle {
                                                 visible: false
                                             }
 
-                                            Item {
-                                                id: imgMask
+                                            ShaderEffect {
                                                 anchors.fill: parent
-                                                visible: false
-                                                layer.enabled: true
-                                                layer.smooth: true
-
-                                                Rectangle {
-                                                    anchors.fill: parent
-                                                    radius: Theme.innerElementRadius
-                                                    color: "black"
-                                                }
-                                            }
-
-                                            MultiEffect {
-                                                anchors.fill: parent
-                                                source: img
-                                                maskEnabled: true
-                                                maskSource: imgMask
+                                                fragmentShader: Qt.resolvedUrl("../elements/shaders/rounded_clip.frag.qsb")
                                                 visible: img.status === Image.Ready
+                                                property var source: img
+                                                readonly property real _srcAspect: (img.implicitWidth > 0 && img.implicitHeight > 0) ? (img.implicitWidth / img.implicitHeight) : 1.0
+                                                readonly property real _dstAspect: (width > 0 && height > 0) ? (width / height) : 1.0
+                                                property vector2d itemSize: Qt.vector2d(width, height)
+                                                property vector2d uvScale: _srcAspect > _dstAspect
+                                                    ? Qt.vector2d(_dstAspect / _srcAspect, 1.0)
+                                                    : Qt.vector2d(1.0, _srcAspect / _dstAspect)
+                                                property real radius: Theme.innerElementRadius
+                                                property real brightness: 0.0
+                                                property real contrast: 0.0
                                             }
 
                                             Rectangle {

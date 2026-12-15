@@ -61,12 +61,12 @@ ModuleButton {
     property int pillPaddingH: expanded ? Theme.pillExpandedPaddingH : Theme.pillCollapsedPaddingH
 
     property bool shadowEnabled: true
-    property color shadowColor: Qt.rgba(0, 0, 0, 1.0)
+    property color shadowColor: Theme.shadowColor
     property real shadowBlur: 1.0
     property real shadowVerticalOffset: 3
     property real shadowHorizontalOffset: 0
-    property real contactShadowOpacity: 0.2
-    property real contactShadowBlur: 4
+    property real contactShadowOpacity: Theme.shadowContactOpacity
+    property real contactShadowBlur: Theme.shadowContactBlur
     property real contactShadowSpread: 0.5
     property real contactShadowVerticalOffset: 1
     property real contactShadowHorizontalOffset: 0
@@ -142,8 +142,11 @@ ModuleButton {
             id: contactShadow
             z: -2
             shadowEnabled: root.shadowEnabled && root.pillColorOpacity > 0.001 && root._targetTrackColor.a > 0.001
-            ambientEnabled: false
+            ambientEnabled: true
             shadowColor: root.shadowColor
+            shadowBlur: root.shadowBlur
+            shadowVerticalOffset: root.shadowVerticalOffset
+            shadowHorizontalOffset: root.shadowHorizontalOffset
             contactShadowOpacity: root.contactShadowOpacity
             contactShadowBlur: root.contactShadowBlur
             contactShadowSpread: root.contactShadowSpread
@@ -170,16 +173,6 @@ ModuleButton {
                 GradientStop { position: 0.0; color: root._withAlpha(root._trackColor, root.pillColorOpacity * root.gradientOpacityTop) }
                 GradientStop { position: 0.2; color: root._withAlpha(root._trackColor, root.pillColorOpacity * root.gradientOpacityMid) }
                 GradientStop { position: 1.0; color: root._withAlpha(root._trackColor, root.pillColorOpacity * root.gradientOpacityBottom) }
-            }
-
-            layer.enabled: root.shadowEnabled
-            layer.smooth: true
-            layer.effect: MultiEffect {
-                shadowEnabled: root.shadowEnabled
-                shadowColor: root.shadowColor
-                shadowBlur: root.shadowBlur
-                shadowVerticalOffset: root.shadowVerticalOffset
-                shadowHorizontalOffset: root.shadowHorizontalOffset
             }
         }
 

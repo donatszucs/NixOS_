@@ -26,6 +26,7 @@ ModuleButton {
     readonly property real rightEdgeGap: rightCornerStyle === "bottom" ? 0 : screenEdgeGap
 
     readonly property real _globalX: {
+        if (!root.contentVisible) return 0
         var _rx = root.x
         var _px = root.parent ? root.parent.x : 0
         var _pw = root.parent ? root.parent.width : 0
