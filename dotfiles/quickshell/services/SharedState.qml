@@ -39,6 +39,7 @@ Item {
         if (!root.vramSavingMode) return
         vramGcTimer.stop()
         root.vramSavingMode = false
+        root.refreshLightStatus()
         if (!hyprpaperStopProc.running && root._restoreHyprpaperOnExit) {
             root._restoreHyprpaperOnExit = false
             root._startHyprpaper()
@@ -84,6 +85,28 @@ Item {
     }
 
     property var activeModule: null
+    property var _screenPanels: ({})
+
+    function registerScreenPanels(screenName, panels) {
+        if (!screenName || !panels) return
+        root._screenPanels[screenName] = panels
+    }
+
+    function unregisterScreenPanels(screenName) {
+        if (!screenName) return
+        delete root._screenPanels[screenName]
+    }
+
+    function getFocusedPanels() {
+        var monName = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        if (monName !== "" && root._screenPanels[monName]) {
+            return root._screenPanels[monName]
+        }
+        for (var key in root._screenPanels) {
+            if (root._screenPanels[key]) return root._screenPanels[key]
+        }
+        return null
+    }
 
     function setActiveModule(mod) {
         if (!mod) {
@@ -141,10 +164,10 @@ Item {
     FileView {
         id: peripheralStateFile
         path: "/tmp/light_state.json"
-        blockLoading: true
+        blockLoading: false
         watchChanges: true
         onLoaded: root.scheduleLightStateUpdate()
-        onFileChanged: root.scheduleLightStateUpdate()
+        onFileChanged: peripheralStateFile.reload()
         onTextChanged: root.scheduleLightStateUpdate()
     }
 
@@ -153,14 +176,6 @@ Item {
         interval: 75
         repeat: false
         onTriggered: root.updateLightState()
-    }
-
-    Timer {
-        id: lightStateRefreshTimer
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: root.refreshLightStatus()
     }
 
     function scheduleLightStateUpdate() {
@@ -175,7 +190,7 @@ Item {
     function updateLightState() {
         var text = peripheralStateFile.text()
         if (!text || text.trim() === "") {
-            root.scheduleLightStateUpdate()
+            root.lightAvailable = false
             return
         }
 
@@ -183,7 +198,7 @@ Item {
             var raw = JSON.parse(text)
             var state = (raw && raw.light) ? raw.light : raw
             if (!state) {
-                root.scheduleLightStateUpdate()
+                root.lightAvailable = false
                 return
             }
             root.lightAvailable = state.status === "connected"
@@ -202,7 +217,6 @@ Item {
             if (state.hue !== undefined && !lightSetColorProc.running) root.lightHue = state.hue
             if (state.saturation !== undefined && !lightSetColorProc.running) root.lightSaturation = state.saturation
         } catch (error) {
-            root.scheduleLightStateUpdate()
         }
     }
 
@@ -346,13 +360,15 @@ Item {
         command: ["bash", "-c", "pkill wlsunset"]
     }
 
+    readonly property string pingSoundPath: Quickshell.env("HOME") + "/nixos-config/misc/ping.ogg"
+
     function playNotificationSound(notification) {
         if (!root.muted && root.notifVolume > 0) {
             if (notification && notification.hints) {
                 var suppress = notification.hints["suppress-sound"]
                 if (suppress === true || suppress === 1 || suppress === "true") return
             }
-            Quickshell.execDetached(["bash", "-c", "REPO=$(dirname $(dirname $(realpath ~/.config/quickshell))); pw-play --volume " + root.notifVolume / 2 + " \"$REPO/misc/ping.ogg\""])
+            Quickshell.execDetached(["pw-play", "--volume", String(root.notifVolume / 2), root.pingSoundPath])
         }
     }
 
@@ -473,6 +489,22 @@ Item {
         return root.getActiveToast(n) !== null
     }
 
+    function scheduleNextToastExpiry() {
+        var minExpire = 0
+        for (var k in root.activeToasts) {
+            var entry = root.activeToasts[k]
+            if (entry && entry.expireAt > 0 && (minExpire === 0 || entry.expireAt < minExpire)) {
+                minExpire = entry.expireAt
+            }
+        }
+        if (minExpire > 0) {
+            toastTicker.interval = Math.max(1, minExpire - Date.now())
+            toastTicker.restart()
+        } else {
+            toastTicker.stop()
+        }
+    }
+
     function markToastActive(n) {
         if (!n) return
         var timeout = root.getToastTimeout(n)
@@ -486,7 +518,7 @@ Item {
             rev: root._toastRevCounter
         }
         root.activeToasts = copy
-        if (timeout > 0) toastTicker.start()
+        root.scheduleNextToastExpiry()
     }
 
     function dismissActiveToast(n) {
@@ -495,16 +527,16 @@ Item {
         var copy = Object.assign({}, root.activeToasts)
         delete copy[k]
         root.activeToasts = copy
+        root.scheduleNextToastExpiry()
     }
 
     Timer {
         id: toastTicker
         interval: 50
-        repeat: true
+        repeat: false
         onTriggered: {
             var now = Date.now()
             var copy = {}
-            var pending = false
             var changed = false
             for (var k in root.activeToasts) {
                 var entry = root.activeToasts[k]
@@ -512,11 +544,10 @@ Item {
                     changed = true
                 } else {
                     copy[k] = entry
-                    if (entry && entry.expireAt > 0) pending = true
                 }
             }
             if (changed) root.activeToasts = copy
-            if (!pending) toastTicker.stop()
+            root.scheduleNextToastExpiry()
         }
     }
 
@@ -527,14 +558,29 @@ Item {
         return !!n && root.dismissingNotifs[root.notifKey(n)] !== undefined
     }
 
+    function scheduleNextDismiss() {
+        var minRemove = 0
+        for (var k in root.dismissingNotifs) {
+            var removeAt = root.dismissingNotifs[k]
+            if (removeAt > 0 && (minRemove === 0 || removeAt < minRemove)) {
+                minRemove = removeAt
+            }
+        }
+        if (minRemove > 0) {
+            dismissTicker.interval = Math.max(1, minRemove - Date.now())
+            dismissTicker.restart()
+        } else {
+            dismissTicker.stop()
+        }
+    }
+
     Timer {
         id: dismissTicker
         interval: 25
-        repeat: true
+        repeat: false
         onTriggered: {
             var now = Date.now()
             var remaining = {}
-            var pending = false
             var toRemove = []
             for (var k in root.dismissingNotifs) {
                 var removeAt = root.dismissingNotifs[k]
@@ -542,7 +588,6 @@ Item {
                     toRemove.push(k)
                 } else {
                     remaining[k] = removeAt
-                    pending = true
                 }
             }
             if (toRemove.length > 0) {
@@ -556,7 +601,7 @@ Item {
                 }
                 root.syncGroups()
             }
-            if (!pending) dismissTicker.stop()
+            root.scheduleNextDismiss()
         }
     }
 
@@ -567,6 +612,7 @@ Item {
             var copy = Object.assign({}, root.dismissingNotifs)
             delete copy[k]
             root.dismissingNotifs = copy
+            root.scheduleNextDismiss()
         }
         var i = root.indexOfNotification(n)
         if (i < 0) orderedNotifications.insert(0, { "notifData": n })
@@ -582,6 +628,7 @@ Item {
             var copy = Object.assign({}, root.dismissingNotifs)
             delete copy[k]
             root.dismissingNotifs = copy
+            root.scheduleNextDismiss()
         }
         var i = root.indexOfNotification(n)
         if (i >= 0) orderedNotifications.remove(i)
@@ -596,7 +643,7 @@ Item {
         var copy = Object.assign({}, root.dismissingNotifs)
         copy[k] = Date.now() + Theme.verticalDuration
         root.dismissingNotifs = copy
-        dismissTicker.start()
+        root.scheduleNextDismiss()
     }
 
     function dismissGroup(appName) {
@@ -610,7 +657,7 @@ Item {
             copy[root.notifKey(n)] = exp
         }
         root.dismissingNotifs = copy
-        dismissTicker.start()
+        root.scheduleNextDismiss()
     }
 
     Connections {

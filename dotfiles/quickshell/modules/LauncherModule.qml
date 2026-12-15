@@ -216,29 +216,32 @@ ModuleButton {
         }
     }
 
+    function toggleLauncher() {
+        if (launcherModule.expanded) closeLauncher()
+        else openLauncher()
+    }
+
+    function openLauncher() {
+        if (SharedState.vramSavingMode) return
+        launcherModule.expanded = true
+        searchField.text = ""
+        launcherModule.filterApps("")
+        Qt.callLater(function() {
+            searchField.forceActiveFocus()
+            searchField.selectAll()
+        })
+    }
+
+    function closeLauncher() {
+        launcherModule.expanded = false
+    }
+
     // Keybind trigger: Super+R.
     IpcHandler {
         target: "launcher-" + launcherModule.screenName
-        function toggle(): void {
-            if (launcherModule.expanded) {
-                close()
-            } else if (!SharedState.vramSavingMode) {
-                open()
-            }
-        }
-        function open(): void {
-            if (SharedState.vramSavingMode) return
-            launcherModule.expanded = true
-            searchField.text = ""
-            launcherModule.filterApps("")
-            Qt.callLater(function() {
-                searchField.forceActiveFocus()
-                searchField.selectAll()
-            })
-        }
-        function close(): void {
-            launcherModule.expanded = false
-        }
+        function toggle(): void { launcherModule.toggleLauncher() }
+        function open(): void { launcherModule.openLauncher() }
+        function close(): void { launcherModule.closeLauncher() }
     }
 
     BaseCard {

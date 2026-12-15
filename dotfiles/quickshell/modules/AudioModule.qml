@@ -265,6 +265,6 @@ ExpandableModule {
 
     Process {
         id: testSoundProcess
-        command: ["bash", "-c", "REPO=$(dirname $(dirname $(realpath ~/.config/quickshell))); pw-play \"$REPO/misc/ping.ogg\""]
+        command: ["pw-play", SharedState.pingSoundPath]
     }
 }

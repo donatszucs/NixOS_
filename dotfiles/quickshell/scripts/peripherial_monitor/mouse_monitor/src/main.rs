@@ -62,10 +62,32 @@ fn load_persisted() -> PersistedCache {
     PersistedCache::default()
 }
 
+fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    let tmp = path.with_file_name(format!(
+        "{}.tmp.{}",
+        path.file_name().and_then(|n| n.to_str()).unwrap_or("state"),
+        std::process::id()
+    ));
+    let res = (|| {
+        let mut f = File::create(&tmp)?;
+        f.write_all(bytes)?;
+        if !bytes.ends_with(b"\n") {
+            f.write_all(b"\n")?;
+        }
+        f.flush()?;
+        drop(f);
+        fs::rename(&tmp, path)
+    })();
+    if res.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    res
+}
+
 fn save_persisted(cache: &PersistedCache) {
     if let Some(p) = persist_path() {
-        if let Ok(f) = File::create(p) {
-            let _ = serde_json::to_writer_pretty(f, cache);
+        if let Ok(bytes) = serde_json::to_vec_pretty(cache) {
+            let _ = write_atomic(&p, &bytes);
         }
     }
 }
@@ -73,14 +95,7 @@ fn save_persisted(cache: &PersistedCache) {
 fn write_state(state: &MouseState) -> std::io::Result<()> {
     let bytes = serde_json::to_vec_pretty(state)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    let mut f = fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(STATE_PATH)?;
-    f.write_all(&bytes)?;
-    f.write_all(b"\n")?;
-    f.flush()
+    write_atomic(std::path::Path::new(STATE_PATH), &bytes)
 }
 
 #[tokio::main]

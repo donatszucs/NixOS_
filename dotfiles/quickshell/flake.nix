@@ -71,6 +71,7 @@
             wtype
             wvkbd
 
+            ffmpeg
             bluez
             networkmanager
             overskride
@@ -170,6 +171,11 @@
             program = "${pkgs_system.light-controller}/bin/light_controller";
             meta.description = "Run Tapo light controller daemon";
           };
+          phone-monitor = {
+            type = "app";
+            program = "${pkgs_system.phone-monitor}/bin/phone_monitor";
+            meta.description = "Run KDE Connect phone monitor daemon";
+          };
         }
       );
 
@@ -198,12 +204,14 @@
           qfPkg = self.packages.${system}.quickflux;
           mmPkg = self.packages.${system}.mouse-monitor;
           lcPkg = self.packages.${system}.light-controller;
+          pmPkg = self.packages.${system}.phone-monitor;
         in
         {
           environment.systemPackages = [
             qfPkg
             mmPkg
             lcPkg
+            pmPkg
           ];
 
           # Grant user udev access to Keychron VID 0x3434 hidraw devices.
@@ -233,6 +241,17 @@
               RestartSec = 3;
             };
           };
+
+          systemd.user.services.phone-monitor = {
+            description = "KDE Connect Phone Monitor";
+            wantedBy = [ "graphical-session.target" ];
+            after = [ "graphical-session.target" ];
+            serviceConfig = {
+              ExecStart = "${pmPkg}/bin/phone_monitor daemon";
+              Restart = "always";
+              RestartSec = 3;
+            };
+          };
         };
 
       nixosModules.quickflux = self.nixosModules.default;
@@ -243,12 +262,14 @@
           qfPkg = self.packages.${system}.quickflux;
           mmPkg = self.packages.${system}.mouse-monitor;
           lcPkg = self.packages.${system}.light-controller;
+          pmPkg = self.packages.${system}.phone-monitor;
         in
         {
           home.packages = [
             qfPkg
             mmPkg
             lcPkg
+            pmPkg
           ];
 
           systemd.user.services.mouse-monitor = {
@@ -277,6 +298,21 @@
             Service = {
               ExecStart = "${lcPkg}/bin/light_controller";
               EnvironmentFile = "-%h/.config/peripheral-monitor/tapo.env";
+              Restart = "always";
+              RestartSec = 3;
+            };
+          };
+
+          systemd.user.services.phone-monitor = {
+            Unit = {
+              Description = "KDE Connect Phone Monitor";
+              After = [ "graphical-session.target" ];
+            };
+            Install = {
+              WantedBy = [ "graphical-session.target" ];
+            };
+            Service = {
+              ExecStart = "${pmPkg}/bin/phone_monitor daemon";
               Restart = "always";
               RestartSec = 3;
             };

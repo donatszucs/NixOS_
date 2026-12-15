@@ -55,6 +55,21 @@ Scope {
         }
     }
 
+    Component.onCompleted: {
+        SharedState.registerScreenPanels(screenScope.modelData.name, {
+            launcher: launcherModule,
+            cliphist: clipboardHistory,
+            rbw: rbwMenu,
+            sysmon: sysmonApp,
+            savedmenu: savedMenu,
+            notifications: notificationCenter
+        })
+    }
+
+    Component.onDestruction: {
+        SharedState.unregisterScreenPanels(screenScope.modelData.name)
+    }
+
     HyprlandFocusGrab {
         windows: [topPanel, modalOverlayPanel, notifPanelWindow]
         active: !SharedState.vramSavingMode && (

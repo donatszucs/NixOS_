@@ -817,11 +817,35 @@ Item {
     FileView {
         id: peripheralsFile
         path: "/tmp/mouse_state.json"
-        blockLoading: true
+        blockLoading: false
         watchChanges: true
         onLoaded: root.updatePeripherals()
-        onFileChanged: root.updatePeripherals()
+        onFileChanged: peripheralsFile.reload()
         onTextChanged: root.updatePeripherals()
+    }
+
+    property real _mouseUpdatedSec: 0
+
+    function updateMouseTimeAgo() {
+        if (!root.mouseBatteryAvailable) return
+        var updatedSec = root._mouseUpdatedSec
+        if (!updatedSec || isNaN(updatedSec) || updatedSec <= 0) {
+            root.mouseBatteryState = "recently"
+            return
+        }
+        var diffMins = Math.floor((Date.now() - (updatedSec * 1000)) / 60000)
+        if (diffMins <= 0) {
+            root.mouseBatteryState = "just now"
+            return
+        }
+        var days = Math.floor(diffMins / 1440)
+        var hours = Math.floor((diffMins % 1440) / 60)
+        var mins = diffMins % 60
+        var timeAgo = ""
+        if (days > 0) timeAgo += days + "d "
+        if (hours > 0) timeAgo += hours + "h "
+        if (mins > 0 || (days === 0 && hours === 0)) timeAgo += mins + "m "
+        root.mouseBatteryState = timeAgo + "ago"
     }
 
     function updatePeripherals() {
@@ -829,6 +853,7 @@ Item {
         if (!txt || txt.trim() === "") {
             root.mouseBatteryAvailable = false
             root.mouseBatteryPercent = -1
+            root._mouseUpdatedSec = 0
             root.mouseBatteryState = "not available"
             return
         }
@@ -839,29 +864,12 @@ Item {
             if (data.battery !== undefined && data.battery !== null && data.battery >= 0) {
                 root.mouseBatteryAvailable = true
                 root.mouseBatteryPercent = data.battery
-
-                var timeAgo = ""
-                var updatedSec = data.updated
-                if (updatedSec && !isNaN(updatedSec)) {
-                    var diffMins = Math.floor((Date.now() - (updatedSec * 1000)) / 60000)
-                    if (diffMins <= 0) {
-                        timeAgo = "just now"
-                    } else {
-                        var days = Math.floor(diffMins / 1440)
-                        var hours = Math.floor((diffMins % 1440) / 60)
-                        var mins = diffMins % 60
-                        if (days > 0) timeAgo += days + "d "
-                        if (hours > 0) timeAgo += hours + "h "
-                        if (mins > 0 || (days === 0 && hours === 0)) timeAgo += mins + "m "
-                        timeAgo += "ago"
-                    }
-                } else {
-                    timeAgo = "recently"
-                }
-                root.mouseBatteryState = timeAgo
+                root._mouseUpdatedSec = (data.updated && !isNaN(data.updated)) ? data.updated : 0
+                root.updateMouseTimeAgo()
             } else {
                 root.mouseBatteryAvailable = false
                 root.mouseBatteryPercent = -1
+                root._mouseUpdatedSec = 0
                 root.mouseBatteryState = "Disconnected"
             }
             root.mouseStatus = data.status || (root.mouseBatteryAvailable ? "connected" : "disconnected")
@@ -869,6 +877,7 @@ Item {
         } catch (e) {
             root.mouseBatteryAvailable = false
             root.mouseBatteryPercent = -1
+            root._mouseUpdatedSec = 0
             root.mouseBatteryState = "not available"
             root.mouseStatus = "disconnected"
             root.mouseCharging = false
@@ -876,19 +885,38 @@ Item {
     }
 
     Timer {
-        id: peripheralsTimer
-        interval: 10000
-        running: !SharedState.vramSavingMode
+        id: mouseTimeAgoTimer
+        interval: 60000
+        running: !SharedState.vramSavingMode && root.mouseBatteryAvailable && root._mouseUpdatedSec > 0
         repeat: true
-        onTriggered: {
-            peripheralsFile.reload()
-            root.updatePeripherals()
-        }
+        onTriggered: root.updateMouseTimeAgo()
+    }
+
+    readonly property string _phoneBinCmd: "if [ -x \"$HOME/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor\" ]; then exec \"$HOME/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor\" \"$@\"; else exec phone_monitor \"$@\"; fi"
+
+    function ensurePhoneDaemon() {
+        Quickshell.execDetached([
+            "sh", "-c",
+            "pgrep -x phone_monitor >/dev/null && exit 0; " +
+            "if [ -x \"$HOME/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor\" ]; then " +
+            "exec \"$HOME/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor\" daemon; " +
+            "else exec phone_monitor daemon; fi"
+        ])
+    }
+
+    FileView {
+        id: phoneStateFile
+        path: "/tmp/phone_state.json"
+        blockLoading: false
+        watchChanges: true
+        onLoaded: root.applyPhoneData(phoneStateFile.text())
+        onFileChanged: phoneStateFile.reload()
+        onTextChanged: root.applyPhoneData(phoneStateFile.text())
     }
 
     Process {
         id: phonePollProcess
-        command: ["sh", "-c", "phone_monitor poll || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor poll || ~/.local/bin/phone_monitor poll"]
+        command: ["sh", "-c", root._phoneBinCmd, "--", "poll"]
         stdout: StdioCollector {
             onStreamFinished: {
                 root.phonePollingActive = false
@@ -899,34 +927,22 @@ Item {
 
     Process {
         id: phoneRingProc
-        command: ["sh", "-c", "phone_monitor ring || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor ring || ~/.local/bin/phone_monitor ring"]
+        command: ["sh", "-c", root._phoneBinCmd, "--", "ring"]
     }
 
     Process {
         id: phoneBrowseProc
-        command: ["sh", "-c", "phone_monitor browse || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor browse || ~/.local/bin/phone_monitor browse"]
+        command: ["sh", "-c", root._phoneBinCmd, "--", "browse"]
     }
 
     Process {
         id: phonePingProc
-        command: ["sh", "-c", "phone_monitor ping || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor ping || ~/.local/bin/phone_monitor ping"]
+        command: ["sh", "-c", root._phoneBinCmd, "--", "ping"]
     }
 
     Process {
         id: phoneAppProc
-        command: ["sh", "-c", "phone_monitor app || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor app || ~/.local/bin/phone_monitor app"]
-    }
-
-    Timer {
-        id: phonePollTimer
-        interval: 3000
-        running: !SharedState.vramSavingMode
-        repeat: true
-        onTriggered: {
-            if (!phonePollProcess.running) {
-                phonePollProcess.running = true
-            }
-        }
+        command: ["sh", "-c", root._phoneBinCmd, "--", "app"]
     }
 
     Timer {
@@ -1001,7 +1017,8 @@ Item {
                 root.updateNetworkStatus()
                 peripheralsFile.reload()
                 root.updatePeripherals()
-                root.triggerPhonePoll()
+                root.ensurePhoneDaemon()
+                phoneStateFile.reload()
             }
         }
     }
@@ -1013,7 +1030,8 @@ Item {
         root.pickPlayer()
         root.updateNetworkStatus()
         root.updatePeripherals()
-        root.triggerPhonePoll()
+        root.ensurePhoneDaemon()
+        phoneStateFile.reload()
         if (btAdapter && btPowered) {
             try { btAdapter.pairable = true } catch (e) {}
         }

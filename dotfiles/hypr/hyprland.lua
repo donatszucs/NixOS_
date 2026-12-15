@@ -6,7 +6,7 @@
 local terminal = "kitty"
 local fileManager = "doublecmd"
 -- Escaping the quotes properly for the bash command
-local menu = "bash -c 'quickshell ipc call launcher-$(hyprctl activeworkspace -j | jq -r \".monitor\") toggle'"
+local menu = "quickshell ipc call launcher toggle"
 local mainMod = "SUPER"
 
 -- ==========================================
@@ -241,7 +241,7 @@ hl.animation({ leaf = "workspacesOut", enabled = true, speed = 1.94, bezier = "l
 
 -- Core Execution Binds
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
-hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd("bash -c 'pkill -fx /run/current-system/sw/bin/quickflux; sleep 0.2; quickflux'"))
+hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd("bash -c 'kill $(ps -C .quickshell-wrapped -o pid=) 2>/dev/null || true; sleep 0.2; exec quickflux'"))
 hl.bind(mainMod .. " + K", hl.dsp.window.close()) -- Replaces killactive
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("[workspace 2] discord"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
@@ -306,10 +306,10 @@ hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("grim -g \"$(slurp)\" - | wl-
 
 -- Utilities (Lock, Calc, Cliphist, RBW, SavedMenu, Quickshell VRAM Saving Mode)
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprlock"))
-hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("bash -c 'quickshell ipc call cliphist-$(hyprctl activeworkspace -j | jq -r \".monitor\") toggle'"))
-hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("bash -c 'quickshell ipc call rbw-$(hyprctl activeworkspace -j | jq -r \".monitor\") toggle'"))
-hl.bind(mainMod .. " + H", hl.dsp.exec_cmd("bash -c 'quickshell ipc call sysmon-$(hyprctl activeworkspace -j | jq -r \".monitor\") toggle'"))
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("bash -c 'quickshell ipc call savedmenu-$(hyprctl activeworkspace -j | jq -r \".monitor\") toggle'"))
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("quickshell ipc call cliphist toggle"))
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("quickshell ipc call rbw toggle"))
+hl.bind(mainMod .. " + H", hl.dsp.exec_cmd("quickshell ipc call sysmon toggle"))
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("quickshell ipc call savedmenu toggle"))
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("quickshell ipc call vram toggle"))
 
 -- Sunshine Remote Streaming Emergency Restore

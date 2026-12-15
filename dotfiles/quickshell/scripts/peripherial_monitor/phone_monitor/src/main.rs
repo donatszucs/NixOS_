@@ -1,23 +1,33 @@
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
-use std::fs;
+use std::fs::{self, File};
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::Duration;
+use zbus::fdo::DBusProxy;
+use zbus::message::Type as MessageType;
+use zbus::zvariant::OwnedValue;
+use zbus::{Connection, MatchRule, MessageStream};
 
 const STATE_PATH: &str = "/tmp/phone_state.json";
+const KDECONNECT_DEST: &str = "org.kde.kdeconnect";
+const KDECONNECT_DAEMON_PATH: &str = "/modules/kdeconnect";
+const KDECONNECT_DAEMON_IFACE: &str = "org.kde.kdeconnect.daemon";
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BatteryState {
     pub level: i32,
     pub charging: bool,
     pub available: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CellularState {
     pub signal: i32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PhoneState {
     pub connected: bool,
     #[serde(rename = "deviceId")]
@@ -45,114 +55,75 @@ impl Default for PhoneState {
     }
 }
 
-fn run_cmd(program: &str, args: &[&str]) -> Option<String> {
-    let mut cmd = Command::new(program);
-    cmd.args(args);
-    cmd.env(
-        "PATH",
-        format!(
-            "/run/current-system/sw/bin:/etc/profiles/per-user/{}/bin:{}",
-            std::env::var("USER").unwrap_or_default(),
-            std::env::var("PATH").unwrap_or_default()
-        ),
-    );
-    let output = cmd.output().ok()?;
-    if output.status.success() {
-        Some(String::from_utf8_lossy(&output.stdout).to_string())
-    } else {
-        None
+fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let tmp = path.with_file_name(format!(
+        "{}.tmp.{}",
+        path.file_name().and_then(|n| n.to_str()).unwrap_or("state"),
+        std::process::id()
+    ));
+    let res = (|| {
+        let mut f = File::create(&tmp)?;
+        f.write_all(bytes)?;
+        if !bytes.ends_with(b"\n") {
+            f.write_all(b"\n")?;
+        }
+        f.flush()?;
+        drop(f);
+        fs::rename(&tmp, path)
+    })();
+    if res.is_err() {
+        let _ = fs::remove_file(&tmp);
     }
+    res
 }
 
-/// Decode busctl string output, including \ooo octal escapes.
-fn decode_busctl_string(raw: &str) -> String {
-    let trimmed = raw.trim();
-    let inner = match (trimmed.find('"'), trimmed.rfind('"')) {
-        (Some(start), Some(end)) if start < end => &trimmed[start + 1..end],
-        _ => trimmed,
-    };
-
-    let mut bytes: Vec<u8> = Vec::new();
-    let chars: Vec<char> = inner.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        if chars[i] == '\\' && i + 3 < chars.len() && chars[i + 1].is_ascii_digit() && chars[i + 2].is_ascii_digit() && chars[i + 3].is_ascii_digit() {
-            let octal_str: String = chars[i + 1..=i + 3].iter().collect();
-            if let Ok(b) = u8::from_str_radix(&octal_str, 8) {
-                bytes.push(b);
-                i += 4;
-                continue;
-            }
-        }
-        let mut buf = [0u8; 4];
-        let encoded = chars[i].encode_utf8(&mut buf);
-        bytes.extend_from_slice(encoded.as_bytes());
-        i += 1;
-    }
-
-    String::from_utf8_lossy(&bytes).to_string()
+fn write_state_atomic(state: &PhoneState) -> Option<String> {
+    let json = serde_json::to_string_pretty(state).ok()?;
+    let _ = write_atomic(Path::new(STATE_PATH), json.as_bytes());
+    Some(json)
 }
 
-fn extract_quoted_strings(raw: &str) -> Vec<String> {
-    let mut results = Vec::new();
-    let mut in_quote = false;
-    let mut current = String::new();
-
-    for c in raw.chars() {
-        if c == '"' {
-            if in_quote {
-                results.push(current.clone());
-                current.clear();
-                in_quote = false;
-            } else {
-                in_quote = true;
-            }
-        } else if in_quote {
-            current.push(c);
-        }
-    }
-    results
-}
-
-fn get_active_device_id() -> Option<String> {
-    // Priority: reachable paired device > any paired device > kdeconnect-cli.
-    if let Some(out) = run_cmd(
-        "busctl",
-        &["--user", "call", "org.kde.kdeconnect", "/modules/kdeconnect", "org.kde.kdeconnect.daemon", "devices", "bb", "true", "true"],
-    ) {
-        let devs = extract_quoted_strings(&out);
-        if let Some(dev) = devs.into_iter().next() {
-            if !dev.is_empty() {
-                return Some(dev);
+async fn get_active_device_id(conn: &Connection) -> Option<String> {
+    for only_reachable in [true, false] {
+        if let Ok(reply) = conn
+            .call_method(
+                Some(KDECONNECT_DEST),
+                KDECONNECT_DAEMON_PATH,
+                Some(KDECONNECT_DAEMON_IFACE),
+                "devices",
+                &(only_reachable, true),
+            )
+            .await
+        {
+            if let Ok(devs) = reply.body().deserialize::<Vec<String>>() {
+                if let Some(dev) = devs.into_iter().find(|d| !d.is_empty()) {
+                    return Some(dev);
+                }
             }
         }
     }
-
-    if let Some(out) = run_cmd(
-        "busctl",
-        &["--user", "call", "org.kde.kdeconnect", "/modules/kdeconnect", "org.kde.kdeconnect.daemon", "devices", "bb", "false", "true"],
-    ) {
-        let devs = extract_quoted_strings(&out);
-        if let Some(dev) = devs.into_iter().next() {
-            if !dev.is_empty() {
-                return Some(dev);
-            }
-        }
-    }
-
-    if let Some(out) = run_cmd("kdeconnect-cli", &["-a", "--id-only"]) {
-        for line in out.lines() {
-            let trimmed = line.trim();
-            if !trimmed.is_empty() {
-                return Some(trimmed.to_string());
-            }
-        }
-    }
-
     None
 }
 
-fn extract_ip(raw: &str) -> String {
+async fn get_prop<T>(conn: &Connection, path: &str, iface: &str, prop: &str) -> Option<T>
+where
+    T: TryFrom<OwnedValue>,
+{
+    let reply = conn
+        .call_method(
+            Some(KDECONNECT_DEST),
+            path,
+            Some("org.freedesktop.DBus.Properties"),
+            "Get",
+            &(iface, prop),
+        )
+        .await
+        .ok()?;
+    let val: OwnedValue = reply.body().deserialize().ok()?;
+    T::try_from(val).ok()
+}
+
+fn extract_ipv4(raw: &str) -> String {
     for word in raw.split(|c: char| !c.is_alphanumeric() && c != '.') {
         let parts: Vec<&str> = word.split('.').collect();
         if parts.len() == 4 && parts.iter().all(|p| p.parse::<u8>().is_ok()) {
@@ -162,113 +133,128 @@ fn extract_ip(raw: &str) -> String {
     String::new()
 }
 
-fn query_phone_state() -> PhoneState {
-    let dev = match get_active_device_id() {
-        Some(d) => d,
-        None => return PhoneState::default(),
+async fn query_phone_state(conn: &Connection) -> PhoneState {
+    let Some(dev) = get_active_device_id(conn).await else {
+        return PhoneState::default();
     };
 
-    let dev_path = format!("/modules/kdeconnect/devices/{}", dev);
+    let dev_path = format!("/modules/kdeconnect/devices/{dev}");
+    let bat_path = format!("{dev_path}/battery");
+    let conn_path = format!("{dev_path}/connectivity_report");
+    let dev_iface = "org.kde.kdeconnect.device";
 
-    let name = run_cmd(
-        "busctl",
-        &["--user", "get-property", "org.kde.kdeconnect", &dev_path, "org.kde.kdeconnect.device", "name"],
-    )
-    .map(|s| decode_busctl_string(&s))
-    .unwrap_or_else(|| "Phone".to_string());
+    let (name_opt, connected_opt, addrs_opt, level_opt, charging_opt, signal_opt) = tokio::join!(
+        get_prop::<String>(conn, &dev_path, dev_iface, "name"),
+        get_prop::<bool>(conn, &dev_path, dev_iface, "isReachable"),
+        get_prop::<Vec<String>>(conn, &dev_path, dev_iface, "reachableAddresses"),
+        get_prop::<i32>(
+            conn,
+            &bat_path,
+            "org.kde.kdeconnect.device.battery",
+            "charge"
+        ),
+        get_prop::<bool>(
+            conn,
+            &bat_path,
+            "org.kde.kdeconnect.device.battery",
+            "isCharging"
+        ),
+        get_prop::<i32>(
+            conn,
+            &conn_path,
+            "org.kde.kdeconnect.device.connectivity_report",
+            "cellularNetworkStrength"
+        ),
+    );
 
-    let connected = run_cmd(
-        "busctl",
-        &["--user", "get-property", "org.kde.kdeconnect", &dev_path, "org.kde.kdeconnect.device", "isReachable"],
-    )
-    .map(|s| s.contains("true"))
-    .unwrap_or(false);
-
-    let ip = run_cmd(
-        "busctl",
-        &["--user", "get-property", "org.kde.kdeconnect", &dev_path, "org.kde.kdeconnect.device", "reachableAddresses"],
-    )
-    .map(|s| extract_ip(&s))
-    .unwrap_or_default();
-
-    let bat_path = format!("{}/battery", dev_path);
-    let level = run_cmd(
-        "busctl",
-        &["--user", "get-property", "org.kde.kdeconnect", &bat_path, "org.kde.kdeconnect.device.battery", "charge"],
-    )
-    .and_then(|s| {
-        s.split_whitespace()
-            .last()
-            .and_then(|v| v.parse::<i32>().ok())
-    })
-    .unwrap_or(-1);
-
-    let charging = run_cmd(
-        "busctl",
-        &["--user", "get-property", "org.kde.kdeconnect", &bat_path, "org.kde.kdeconnect.device.battery", "isCharging"],
-    )
-    .map(|s| s.contains("true"))
-    .unwrap_or(false);
-
-    let conn_path = format!("{}/connectivity_report", dev_path);
-    let signal = run_cmd(
-        "busctl",
-        &["--user", "get-property", "org.kde.kdeconnect", &conn_path, "org.kde.kdeconnect.device.connectivity_report", "cellularNetworkStrength"],
-    )
-    .and_then(|s| {
-        s.split_whitespace()
-            .last()
-            .and_then(|v| v.parse::<i32>().ok())
-    })
-    .unwrap_or(-1);
+    let name = name_opt.filter(|s| !s.is_empty()).unwrap_or_else(|| "Phone".to_string());
+    let ip = addrs_opt
+        .unwrap_or_default()
+        .into_iter()
+        .find_map(|addr| {
+            let v4 = extract_ipv4(&addr);
+            if v4.is_empty() { None } else { Some(v4) }
+        })
+        .unwrap_or_default();
+    let level = level_opt.unwrap_or(-1);
 
     PhoneState {
-        connected,
+        connected: connected_opt.unwrap_or(false),
         device_id: dev,
-        name: if name.is_empty() { "Phone".to_string() } else { name },
+        name,
         ip,
         battery: BatteryState {
             level,
-            charging,
+            charging: charging_opt.unwrap_or(false),
             available: level >= 0,
         },
-        cellular: CellularState { signal },
+        cellular: CellularState {
+            signal: signal_opt.unwrap_or(-1),
+        },
     }
 }
 
-fn write_and_print_state(state: &PhoneState) {
-    if let Ok(json) = serde_json::to_string_pretty(state) {
-        if let Ok(mut file) = fs::File::create(STATE_PATH) {
-            let _ = writeln!(file, "{}", json);
-        }
-        println!("{}", json);
-    }
+async fn ring_phone(conn: &Connection, dev: &str) {
+    let path = format!("/modules/kdeconnect/devices/{dev}/findmyphone");
+    let _ = conn
+        .call_method(
+            Some(KDECONNECT_DEST),
+            path.as_str(),
+            Some("org.kde.kdeconnect.device.findmyphone"),
+            "ring",
+            &(),
+        )
+        .await;
 }
 
-fn ring_phone(dev: &str) {
-    let path = format!("/modules/kdeconnect/devices/{}/findmyphone", dev);
-    let _ = run_cmd(
-        "busctl",
-        &["--user", "call", "org.kde.kdeconnect", &path, "org.kde.kdeconnect.device.findmyphone", "ring"],
-    );
-}
+async fn browse_phone(conn: &Connection, dev: &str) {
+    let path = format!("/modules/kdeconnect/devices/{dev}/sftp");
+    let ok = conn
+        .call_method(
+            Some(KDECONNECT_DEST),
+            path.as_str(),
+            Some("org.kde.kdeconnect.device.sftp"),
+            "startBrowsing",
+            &(),
+        )
+        .await
+        .is_ok();
 
-fn browse_phone(dev: &str) {
-    let path = format!("/modules/kdeconnect/devices/{}/sftp", dev);
-    let res = run_cmd(
-        "busctl",
-        &["--user", "call", "org.kde.kdeconnect", &path, "org.kde.kdeconnect.device.sftp", "startBrowsing"],
-    );
-    if res.is_none() {
-        let _ = run_cmd("kdeconnect-cli", &["-d", dev, "--mount"]);
-        let uid = run_cmd("id", &["-u"]).unwrap_or_else(|| "1000".to_string());
-        let mnt = format!("/run/user/{}/{}", uid.trim(), dev);
+    if !ok {
+        let _ = Command::new("kdeconnect-cli")
+            .args(["-d", dev, "--mount"])
+            .status();
+        let uid = Command::new("id")
+            .arg("-u")
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "1000".to_string());
+        let mnt = format!("/run/user/{uid}/{dev}");
         let _ = Command::new("xdg-open").arg(mnt).spawn();
     }
 }
 
-fn ping_phone(dev: &str) {
-    let _ = run_cmd("kdeconnect-cli", &["-d", dev, "--ping"]);
+async fn ping_phone(conn: &Connection, dev: &str) {
+    let path = format!("/modules/kdeconnect/devices/{dev}/ping");
+    let ok = conn
+        .call_method(
+            Some(KDECONNECT_DEST),
+            path.as_str(),
+            Some("org.kde.kdeconnect.device.ping"),
+            "sendPing",
+            &(),
+        )
+        .await
+        .is_ok();
+
+    if !ok {
+        let _ = Command::new("kdeconnect-cli")
+            .args(["-d", dev, "--ping"])
+            .status();
+    }
 }
 
 fn open_app() {
@@ -279,32 +265,130 @@ fn open_app() {
         .spawn();
 }
 
-fn main() {
+async fn run_daemon(conn: &Connection) -> zbus::Result<()> {
+    let proxy = DBusProxy::new(conn).await?;
+
+    let kde_signals = MatchRule::builder()
+        .msg_type(MessageType::Signal)
+        .path_namespace(KDECONNECT_DAEMON_PATH)?
+        .build();
+    proxy.add_match_rule(kde_signals).await?;
+
+    let owner_rule = MatchRule::builder()
+        .msg_type(MessageType::Signal)
+        .interface("org.freedesktop.DBus")?
+        .member("NameOwnerChanged")?
+        .arg(0, KDECONNECT_DEST)?
+        .build();
+    proxy.add_match_rule(owner_rule).await?;
+
+    let mut stream = MessageStream::from(conn);
+
+    let initial = query_phone_state(conn).await;
+    write_state_atomic(&initial);
+    let mut last_state = Some(initial);
+
+    let debounce = tokio::time::sleep(Duration::from_secs(86400));
+    tokio::pin!(debounce);
+    let mut pending_refresh = false;
+
+    loop {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {
+                break;
+            }
+            maybe_msg = stream.next() => {
+                let Some(Ok(msg)) = maybe_msg else {
+                    if maybe_msg.is_none() {
+                        break;
+                    }
+                    continue;
+                };
+                if msg.message_type() != MessageType::Signal {
+                    continue;
+                }
+                let header = msg.header();
+                let is_kde_path = header
+                    .path()
+                    .map(|p| p.as_str().starts_with(KDECONNECT_DAEMON_PATH))
+                    .unwrap_or(false);
+                let is_owner_change = header
+                    .interface()
+                    .map(|i| i.as_str() == "org.freedesktop.DBus")
+                    .unwrap_or(false)
+                    && header
+                        .member()
+                        .map(|m| m.as_str() == "NameOwnerChanged")
+                        .unwrap_or(false)
+                    && msg
+                        .body()
+                        .deserialize::<(String, String, String)>()
+                        .map(|(name, _, _)| name == KDECONNECT_DEST)
+                        .unwrap_or(false);
+
+                if is_kde_path || is_owner_change {
+                    pending_refresh = true;
+                    debounce.as_mut().reset(tokio::time::Instant::now() + Duration::from_millis(120));
+                }
+            }
+            _ = &mut debounce, if pending_refresh => {
+                pending_refresh = false;
+                let state = query_phone_state(conn).await;
+                if last_state.as_ref() != Some(&state) {
+                    write_state_atomic(&state);
+                    last_state = Some(state);
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let action = args.get(1).map(|s| s.as_str()).unwrap_or("poll");
+    let action = args.get(1).map(|s| s.as_str()).unwrap_or("daemon");
+
+    if action == "app" {
+        open_app();
+        return;
+    }
+
+    let Ok(conn) = Connection::session().await else {
+        if action == "poll" {
+            let state = PhoneState::default();
+            if let Some(json) = write_state_atomic(&state) {
+                println!("{json}");
+            }
+        }
+        return;
+    };
 
     match action {
+        "daemon" => {
+            let _ = run_daemon(&conn).await;
+        }
         "ring" => {
-            if let Some(dev) = get_active_device_id() {
-                ring_phone(&dev);
+            if let Some(dev) = get_active_device_id(&conn).await {
+                ring_phone(&conn, &dev).await;
             }
         }
         "browse" | "mount" => {
-            if let Some(dev) = get_active_device_id() {
-                browse_phone(&dev);
+            if let Some(dev) = get_active_device_id(&conn).await {
+                browse_phone(&conn, &dev).await;
             }
         }
         "ping" => {
-            if let Some(dev) = get_active_device_id() {
-                ping_phone(&dev);
+            if let Some(dev) = get_active_device_id(&conn).await {
+                ping_phone(&conn, &dev).await;
             }
         }
-        "app" => {
-            open_app();
-        }
         "poll" | _ => {
-            let state = query_phone_state();
-            write_and_print_state(&state);
+            let state = query_phone_state(&conn).await;
+            if let Some(json) = write_state_atomic(&state) {
+                println!("{json}");
+            }
         }
     }
 }
