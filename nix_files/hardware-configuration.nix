@@ -40,17 +40,6 @@
     ];
   };
 
-  fileSystems."/mnt/NVME_KINGSTON" = {
-    device = "/dev/disk/by-uuid/F804B27204B2340A";
-    fsType = "ntfs";
-    options = [
-      "nofail"
-      "uid=1000"
-      "gid=100"
-      "umask=022"
-    ];
-  };
-
   swapDevices = [ ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";

@@ -17,6 +17,52 @@
   # Enable UDisks2 for disk management and mounting
   services.udisks2.enable = true;
 
+  fileSystems."/mnt/HDD" = {
+    device = "/dev/disk/by-uuid/B62A57912A574E0D";
+    fsType = "ntfs";
+    options = [
+      "nofail"
+      "uid=1000"
+      "gid=100"
+      "umask=022"
+    ];
+  };
+
+  fileSystems."/mnt/HDD_2" = {
+    device = "/dev/disk/by-uuid/A052969A529674AE";
+    fsType = "ntfs";
+    options = [
+      "nofail"
+      "uid=1000"
+      "gid=100"
+      "umask=022"
+    ];
+  };
+
+  fileSystems."/mnt/NVME_KINGSTON" = {
+    device = "/dev/disk/by-uuid/F804B27204B2340A";
+    fsType = "ntfs";
+    options = [
+      "nofail"
+      "uid=1000"
+      "gid=100"
+      "umask=022"
+    ];
+  };
+
+  # Mount Windows C: read-only to protect system files.
+  fileSystems."/mnt/Windows" = {
+    device = "/dev/disk/by-uuid/E8DAFB6ADAFB3382";
+    fsType = "ntfs";
+    options = [
+      "ro"
+      "nofail"
+      "uid=1000"
+      "gid=100"
+      "umask=022"
+    ];
+  };
+
   # 1. Enable firmware (Critical for WiFi/Bluetooth)
   hardware.enableAllFirmware = true;
   hardware.enableRedistributableFirmware = true;
