@@ -272,6 +272,7 @@ ModuleButton {
         cursorShape: Qt.PointingHandCursor
         clip: false
 
+        supersampleShape: true
         shadowEnabled: root.shadowEnabled
         shadowAmbientEnabled: root.shadowAmbientEnabled
         shadowBlur: root.shadowBlur
@@ -300,7 +301,7 @@ ModuleButton {
 
         property bool isSpawned: false
         transformOrigin: Item.Center
-        scale: isSpawned ? (!control.enabled ? 1.0 : (control.pressed ? 0.90 : (control.hovered ? 0.96 : 1.0))) : 0
+        scale: isSpawned ? (!control.enabled ? 1.0 : (control.pressed ? 0.90 : (control.hovered ? 0.95 : 1.0))) : 0
         Component.onCompleted: isSpawned = true
 
         Behavior on scale {

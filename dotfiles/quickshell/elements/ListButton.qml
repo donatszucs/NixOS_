@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import "../services"
 
 Item {
     id: root
@@ -49,6 +50,7 @@ Item {
     property int    leftPadding: 12
     property int    rightPadding: 10
 
+    property bool   supersampleShape: false
     property bool   shadowEnabled: false
     property bool   shadowAmbientEnabled: true
     property color  shadowColor: Qt.rgba(0, 0, 0, 0.55)
@@ -155,6 +157,15 @@ Item {
         antialiasing: true
         smooth: true
         preferredRendererType: Shape.CurveRenderer
+
+        // 2x mipmapped layer prevents scaling artifacts on downscaled buttons.
+        layer.enabled: root.supersampleShape && visible && !SharedState.vramSavingMode
+        layer.smooth: true
+        layer.mipmap: true
+        layer.textureSize: Qt.size(
+            Math.max(1, Math.min(2048, Math.round(width * 2))),
+            Math.max(1, Math.min(2048, Math.round(height * 2)))
+        )
 
         readonly property real ox: pad
         readonly property real oy: pad
