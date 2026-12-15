@@ -36,7 +36,7 @@ ModuleButton {
 
     // Keep targets un-animated so Behaviors do not cascade.
     readonly property color _targetFillColor: pillFillColor !== null ? pillFillColor : pillPal.pill
-    readonly property color _targetTrackColor: pillTrackColor !== null ? pillTrackColor : Qt.darker(_targetFillColor, 1.3)
+    readonly property color _targetTrackColor: pillTrackColor !== null ? pillTrackColor : Qt.darker(_targetFillColor, 1.5)
     readonly property color _targetBorderColor: {
         if (pillBorderColor !== null) return pillBorderColor
         if (root.expanded) return Qt.rgba(0, 0, 0, 0)
