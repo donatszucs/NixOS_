@@ -1,0 +1,4 @@
+module services
+singleton SharedState 1.0 SharedState.qml
+singleton SystemServices 1.0 SystemServices.qml
+singleton SysmonService 1.0 SysmonService.qml

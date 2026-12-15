@@ -7,6 +7,7 @@ import QtQuick.Effects
 
 import "./modules"
 import "./elements"
+import "./services"
 import "./apps"
 
 Scope {

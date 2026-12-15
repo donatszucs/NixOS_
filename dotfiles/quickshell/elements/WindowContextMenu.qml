@@ -1,11 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
+import "../services"
 
 Item {
     id: root
@@ -50,7 +50,7 @@ Item {
     property real targetOriginX: 0
     property real targetOriginY: 0
 
-    property alias menuCard: card
+    readonly property Item menuCard: cardLoader.item
 
     property var workspacesModule: null
 
@@ -143,9 +143,11 @@ Item {
         _applyWindowData(winData, globalPos);
         isPreview = false;
 
-        updatePosition();
         isOpen = true;
-        card.forceActiveFocus();
+        updatePosition();
+        if (cardLoader.item) {
+            cardLoader.item.forceActiveFocus();
+        }
 
         clientQueryProc.running = false;
         clientQueryProc.running = true;
@@ -159,8 +161,8 @@ Item {
         _applyWindowData(winData, globalPos);
         isPreview = true;
 
-        updatePosition();
         isOpen = true;
+        updatePosition();
 
         clientQueryProc.running = false;
         clientQueryProc.running = true;
@@ -177,15 +179,17 @@ Item {
     }
 
     function updatePosition() {
-        var cardW = card.width > 0 ? card.width : 230;
-        var cardH = card.height > 0 ? card.height : (root.isPreview ? 70 : 260);
+        var c = cardLoader.item;
+        if (!c) return;
+        var cardW = c.width > 0 ? c.width : 230;
+        var cardH = c.height > 0 ? c.height : (root.isPreview ? 70 : 260);
         var margin = 12;
         var win = root.Window.window;
         var maxW = (win && win.screen && win.screen.width > 0) ? win.screen.width : root.width;
         var maxH = (win && win.screen && win.screen.height > 0) ? win.screen.height : root.height;
 
-        card.x = Math.round(Math.max(margin, Math.min(targetOriginX - (cardW / 2), maxW - cardW - margin)));
-        card.y = Math.round(Math.max(margin, Math.min(targetOriginY + 4, maxH - cardH - margin)));
+        c.x = Math.round(Math.max(margin, Math.min(targetOriginX - (cardW / 2), maxW - cardW - margin)));
+        c.y = Math.round(Math.max(margin, Math.min(targetOriginY + 4, maxH - cardH - margin)));
     }
 
     // Capture outside clicks only in full right-click mode.
@@ -200,299 +204,317 @@ Item {
         }
     }
 
-    Rectangle {
-        id: card
-        width: 230
-        height: Math.round(mainCol.implicitHeight) + 16
+    Loader {
+        id: cardLoader
+        active: root.visible
+        sourceComponent: cardComponent
+    }
 
-        Behavior on height {
-            enabled: root._animateResize
-            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-        }
-
-        onHeightChanged: {
-            if (root.isOpen) root.updatePosition();
-        }
-
-        color: "transparent"
-        radius: 12
-        border.width: 0
-
-        scale: root.isOpen ? 1.0 : 0.94
-        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+    Component {
+        id: cardComponent
 
         Rectangle {
-            id: background
-            anchors.fill: parent
-            z: -1
-            radius: card.radius
-            color: Qt.rgba(Theme.palette("dark").base.r, Theme.palette("dark").base.g, Theme.palette("dark").base.b, 0.94)
-            border.color: Qt.rgba(Theme.palettePaper.r, Theme.palettePaper.g, Theme.palettePaper.b, 0.22)
-            border.width: 1
+            id: card
+            width: 230
+            height: Math.round(mainCol.implicitHeight) + 16
 
-            layer.enabled: true
-            layer.smooth: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
+            Behavior on height {
+                enabled: root._animateResize
+                NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+            }
+
+            onHeightChanged: {
+                if (root.isOpen) root.updatePosition();
+            }
+
+            Component.onCompleted: {
+                root.updatePosition();
+                if (root.isOpen && !root.isPreview) {
+                    forceActiveFocus();
+                }
+            }
+
+            color: "transparent"
+            radius: 12
+            border.width: 0
+
+            scale: root.isOpen ? 1.0 : 0.94
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+
+            OuterShadow {
+                z: -2
+                radius: card.radius
+                shadowEnabled: !SharedState.vramSavingMode
                 shadowColor: Qt.rgba(0, 0, 0, 0.6)
                 shadowBlur: 1.0
                 shadowVerticalOffset: 6
                 shadowHorizontalOffset: 0
+                contactShadowOpacity: 0
             }
-        }
 
-        Keys.onEscapePressed: root.close()
+            Rectangle {
+                id: background
+                anchors.fill: parent
+                z: -1
+                radius: card.radius
+                color: Qt.rgba(Theme.palette("dark").base.r, Theme.palette("dark").base.g, Theme.palette("dark").base.b, 0.94)
+                border.color: Qt.rgba(Theme.palettePaper.r, Theme.palettePaper.g, Theme.palettePaper.b, 0.22)
+                border.width: 1
+            }
 
-        // Block clicks from reaching the background dismiss area.
-        MouseArea {
-            anchors.fill: parent
-            enabled: root.isFullMenu
-            visible: enabled
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: {}
-        }
+            Keys.onEscapePressed: root.close()
 
-        Item {
-            id: contentClip
-            anchors.fill: parent
-            clip: true
+            // Block clicks from reaching the background dismiss area.
+            MouseArea {
+                anchors.fill: parent
+                enabled: root.isFullMenu
+                visible: enabled
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: {}
+            }
 
-            ColumnLayout {
-                id: mainCol
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                    margins: 8
-                }
-                spacing: 4
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: Math.round(headerLayout.implicitHeight) + 12
-                    radius: 8
-                    color: Qt.rgba(1, 1, 1, 0.05)
-
-                    HoverHandler { id: headerHover }
-
-                    RowLayout {
-                        id: headerLayout
-                        anchors {
-                            fill: parent
-                            leftMargin: 8
-                            rightMargin: 8
-                            topMargin: 6
-                            bottomMargin: 6
-                        }
-                        spacing: 8
-
-                        Image {
-                            source: root.targetIcon
-                            sourceSize: Qt.size(48, 48)
-                            width: 24
-                            height: 24
-                            Layout.preferredWidth: 24
-                            Layout.preferredHeight: 24
-                            Layout.alignment: Qt.AlignVCenter
-                            fillMode: Image.PreserveAspectFit
-                            mipmap: true
-                            visible: root.targetIcon !== ""
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 4
-
-                            HoverMarqueeText {
-                                text: root.targetTitle
-                                textColor: Theme.textPrimary
-                                fontFamily: Theme.font
-                                pixelSize: 12
-                                fontBold: true
-                                textMaxWidth: 170
-                                forceHovered: headerHover.hovered
-                                autoScroll: root.isOpen && root.isPreview
-                                Layout.fillWidth: true
-                            }
-
-                            RowLayout {
-                                spacing: 4
-
-                                Rectangle {
-                                    implicitHeight: 14
-                                    implicitWidth: Math.ceil(floatText.contentWidth) + 8
-                                    radius: 4
-                                    color: root.isFloating ? Theme.palette("light").base : Qt.rgba(1, 1, 1, 0.12)
-
-                                    Text {
-                                        id: floatText
-                                        anchors.fill: parent
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                        text: root.isFloating ? "FLOATING" : "TILED"
-                                        font.family: Theme.font
-                                        font.pixelSize: 8
-                                        font.bold: true
-                                        color: root.isFloating ? Theme.palette("dark").base : Theme.textPrimary
-                                    }
-                                }
-
-                                Rectangle {
-                                    visible: root.isPinned
-                                    implicitHeight: 14
-                                    implicitWidth: Math.ceil(pinText.contentWidth) + 8
-                                    radius: 4
-                                    color: Theme.statusBlue
-
-                                    Text {
-                                        id: pinText
-                                        anchors.fill: parent
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                        text: "PINNED"
-                                        font.family: Theme.font
-                                        font.pixelSize: 8
-                                        font.bold: true
-                                        color: Theme.palette("dark").base
-                                    }
-                                }
-
-                                Rectangle {
-                                    visible: root.isFullscreen
-                                    implicitHeight: 14
-                                    implicitWidth: Math.ceil(fsText.contentWidth) + 8
-                                    radius: 4
-                                    color: Theme.statusGreen
-
-                                    Text {
-                                        id: fsText
-                                        anchors.fill: parent
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                        text: "FULLSCREEN"
-                                        font.family: Theme.font
-                                        font.pixelSize: 8
-                                        font.bold: true
-                                        color: Theme.palette("dark").base
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ClippingRectangle {
-                    id: previewFrame
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: root.isPreview && root.targetToplevel !== null
-                    implicitWidth: screencopy.hasContent ? Math.min(card.width - 16, Math.round(screencopy.implicitWidth)) : 0
-                    implicitHeight: screencopy.hasContent ? Math.round(screencopy.implicitHeight) : 0
-                    Layout.topMargin: screencopy.hasContent ? 2 : -mainCol.spacing
-                    radius: 8
-                    color: "transparent"
-
-                    ScreencopyView {
-                        id: screencopy
-                        anchors.centerIn: parent
-                        captureSource: (root.visible && root.isPreview && !SharedState.vramSavingMode) ? root.targetToplevel : null
-                        live: root.isOpen && root.isPreview
-                        paintCursor: false
-                        constraintSize: Qt.size(card.width - 16, 150)
-                    }
-                }
+            Item {
+                id: contentClip
+                anchors.fill: parent
+                clip: true
 
                 ColumnLayout {
-                    id: actionsSection
-                    Layout.fillWidth: true
+                    id: mainCol
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                        margins: 8
+                    }
                     spacing: 4
-                    visible: !root.isPreview
-                    opacity: root.isPreview ? 0.0 : 1.0
-
-                    Behavior on opacity {
-                        enabled: root._animateResize
-                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-                    }
 
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 1
-                        color: Theme.divider
-                        Layout.topMargin: 2
-                        Layout.bottomMargin: 2
-                    }
+                        implicitHeight: Math.round(headerLayout.implicitHeight) + 12
+                        radius: 8
+                        color: Qt.rgba(1, 1, 1, 0.05)
 
-                    ContextMenuItem {
-                        iconText: root.isFloating ? "󰙀" : "󰖲"
-                        labelText: root.isFloating ? "Tile Window" : "Make Floating"
-                        hintText: root.isFloating ? "Tiled" : "Float"
-                        isActive: root.isFloating
-                        onTriggered: {
-                            Hyprland.dispatch("hl.dsp.window.float({ window = 'address:0x" + root.cleanAddress + "' })");
-                            root.close();
-                        }
-                    }
+                        HoverHandler { id: headerHover }
 
-                    ContextMenuItem {
-                        iconText: root.isFullscreen ? "󰊓" : ""
-                        labelText: root.isFullscreen ? "Exit Fullscreen" : "Fullscreen"
-                        hintText: root.isFullscreen ? "Active" : ""
-                        isActive: root.isFullscreen
-                        onTriggered: {
-                            Hyprland.dispatch("hl.dsp.window.fullscreen({ window = 'address:0x" + root.cleanAddress + "' })");
-                            root.close();
-                        }
-                    }
-
-                    ContextMenuItem {
-                        iconText: root.isPinned ? "󰤰" : "󰤱"
-                        labelText: root.isPinned ? "Unpin Window" : "Pin to All Workspaces"
-                        hintText: root.isPinned ? "Pinned" : ""
-                        isActive: root.isPinned
-                        onTriggered: {
-                            if (!root.isFloating && !root.isPinned) {
-                                Hyprland.dispatch("hl.dsp.window.float({ window = 'address:0x" + root.cleanAddress + "' })");
+                        RowLayout {
+                            id: headerLayout
+                            anchors {
+                                fill: parent
+                                leftMargin: 8
+                                rightMargin: 8
+                                topMargin: 6
+                                bottomMargin: 6
                             }
-                            Hyprland.dispatch("hl.dsp.window.pin({ window = 'address:0x" + root.cleanAddress + "' })");
-                            root.close();
+                            spacing: 8
+
+                            Image {
+                                source: root.targetIcon
+                                sourceSize: Qt.size(48, 48)
+                                width: 24
+                                height: 24
+                                Layout.preferredWidth: 24
+                                Layout.preferredHeight: 24
+                                Layout.alignment: Qt.AlignVCenter
+                                fillMode: Image.PreserveAspectFit
+                                mipmap: true
+                                visible: root.targetIcon !== ""
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                HoverMarqueeText {
+                                    text: root.targetTitle
+                                    textColor: Theme.textPrimary
+                                    fontFamily: Theme.font
+                                    pixelSize: 12
+                                    fontBold: true
+                                    textMaxWidth: 170
+                                    forceHovered: headerHover.hovered
+                                    autoScroll: root.isOpen && root.isPreview
+                                    Layout.fillWidth: true
+                                }
+
+                                RowLayout {
+                                    spacing: 4
+
+                                    Rectangle {
+                                        implicitHeight: 14
+                                        implicitWidth: Math.ceil(floatText.contentWidth) + 8
+                                        radius: 4
+                                        color: root.isFloating ? Theme.palette("light").base : Qt.rgba(1, 1, 1, 0.12)
+
+                                        Text {
+                                            id: floatText
+                                            anchors.fill: parent
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: root.isFloating ? "FLOATING" : "TILED"
+                                            font.family: Theme.font
+                                            font.pixelSize: 8
+                                            font.bold: true
+                                            color: root.isFloating ? Theme.palette("dark").base : Theme.textPrimary
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        visible: root.isPinned
+                                        implicitHeight: 14
+                                        implicitWidth: Math.ceil(pinText.contentWidth) + 8
+                                        radius: 4
+                                        color: Theme.statusBlue
+
+                                        Text {
+                                            id: pinText
+                                            anchors.fill: parent
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: "PINNED"
+                                            font.family: Theme.font
+                                            font.pixelSize: 8
+                                            font.bold: true
+                                            color: Theme.palette("dark").base
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        visible: root.isFullscreen
+                                        implicitHeight: 14
+                                        implicitWidth: Math.ceil(fsText.contentWidth) + 8
+                                        radius: 4
+                                        color: Theme.statusGreen
+
+                                        Text {
+                                            id: fsText
+                                            anchors.fill: parent
+                                            horizontalAlignment: Text.AlignHCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: "FULLSCREEN"
+                                            font.family: Theme.font
+                                            font.pixelSize: 8
+                                            font.bold: true
+                                            color: Theme.palette("dark").base
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    ContextMenuItem {
-                        iconText: "󰁌"
-                        labelText: "Pull to Current Workspace"
-                        hintText: root.isOnCurrentWorkspace ? "Current" : ""
-                        isActive: root.isOnCurrentWorkspace
-                        onTriggered: {
-                            root.pullToCurrentWorkspace();
+                    ClippingRectangle {
+                        id: previewFrame
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: root.isPreview && root.targetToplevel !== null
+                        implicitWidth: screencopy.hasContent ? Math.min(card.width - 16, Math.round(screencopy.implicitWidth)) : 0
+                        implicitHeight: screencopy.hasContent ? Math.round(screencopy.implicitHeight) : 0
+                        Layout.topMargin: screencopy.hasContent ? 2 : -mainCol.spacing
+                        radius: 8
+                        color: "transparent"
+
+                        ScreencopyView {
+                            id: screencopy
+                            anchors.centerIn: parent
+                            captureSource: (root.visible && root.isPreview && !SharedState.vramSavingMode) ? root.targetToplevel : null
+                            live: root.isOpen && root.isPreview
+                            paintCursor: false
+                            constraintSize: Qt.size(card.width - 16, 150)
                         }
                     }
 
-                    Rectangle {
+                    ColumnLayout {
+                        id: actionsSection
                         Layout.fillWidth: true
-                        implicitHeight: 1
-                        color: Theme.divider
-                        Layout.topMargin: 2
-                        Layout.bottomMargin: 2
-                    }
+                        spacing: 4
+                        visible: !root.isPreview
+                        opacity: root.isPreview ? 0.0 : 1.0
 
-                    ContextMenuItem {
-                        iconText: "󰅖"
-                        labelText: "Close Window"
-                        hintText: "Middle click"
-                        onTriggered: {
-                            Hyprland.dispatch("hl.dsp.window.close({ window = 'address:0x" + root.cleanAddress + "' })");
-                            root.close();
+                        Behavior on opacity {
+                            enabled: root._animateResize
+                            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
                         }
-                    }
 
-                    ContextMenuItem {
-                        iconText: "󰩈"
-                        labelText: "Force Kill"
-                        hintText: "SIGKILL"
-                        isDanger: true
-                        onTriggered: {
-                            Hyprland.dispatch("hl.dsp.window.kill({ window = 'address:0x" + root.cleanAddress + "' })");
-                            root.close();
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 1
+                            color: Theme.divider
+                            Layout.topMargin: 2
+                            Layout.bottomMargin: 2
+                        }
+
+                        ContextMenuItem {
+                            iconText: root.isFloating ? "󰙀" : "󰖲"
+                            labelText: root.isFloating ? "Tile Window" : "Make Floating"
+                            hintText: root.isFloating ? "Tiled" : "Float"
+                            isActive: root.isFloating
+                            onTriggered: {
+                                Hyprland.dispatch("hl.dsp.window.float({ window = 'address:0x" + root.cleanAddress + "' })");
+                                root.close();
+                            }
+                        }
+
+                        ContextMenuItem {
+                            iconText: root.isFullscreen ? "󰊓" : ""
+                            labelText: root.isFullscreen ? "Exit Fullscreen" : "Fullscreen"
+                            hintText: root.isFullscreen ? "Active" : ""
+                            isActive: root.isFullscreen
+                            onTriggered: {
+                                Hyprland.dispatch("hl.dsp.window.fullscreen({ window = 'address:0x" + root.cleanAddress + "' })");
+                                root.close();
+                            }
+                        }
+
+                        ContextMenuItem {
+                            iconText: root.isPinned ? "󰤰" : "󰤱"
+                            labelText: root.isPinned ? "Unpin Window" : "Pin to All Workspaces"
+                            hintText: root.isPinned ? "Pinned" : ""
+                            isActive: root.isPinned
+                            onTriggered: {
+                                if (!root.isFloating && !root.isPinned) {
+                                    Hyprland.dispatch("hl.dsp.window.float({ window = 'address:0x" + root.cleanAddress + "' })");
+                                }
+                                Hyprland.dispatch("hl.dsp.window.pin({ window = 'address:0x" + root.cleanAddress + "' })");
+                                root.close();
+                            }
+                        }
+
+                        ContextMenuItem {
+                            iconText: "󰁌"
+                            labelText: "Pull to Current Workspace"
+                            hintText: root.isOnCurrentWorkspace ? "Current" : ""
+                            isActive: root.isOnCurrentWorkspace
+                            onTriggered: {
+                                root.pullToCurrentWorkspace();
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 1
+                            color: Theme.divider
+                            Layout.topMargin: 2
+                            Layout.bottomMargin: 2
+                        }
+
+                        ContextMenuItem {
+                            iconText: "󰅖"
+                            labelText: "Close Window"
+                            hintText: "Middle click"
+                            onTriggered: {
+                                Hyprland.dispatch("hl.dsp.window.close({ window = 'address:0x" + root.cleanAddress + "' })");
+                                root.close();
+                            }
+                        }
+
+                        ContextMenuItem {
+                            iconText: "󰩈"
+                            labelText: "Force Kill"
+                            hintText: "SIGKILL"
+                            isDanger: true
+                            onTriggered: {
+                                Hyprland.dispatch("hl.dsp.window.kill({ window = 'address:0x" + root.cleanAddress + "' })");
+                                root.close();
+                            }
                         }
                     }
                 }

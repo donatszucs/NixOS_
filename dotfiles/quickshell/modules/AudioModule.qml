@@ -4,13 +4,14 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 import "../elements"
+import "../services"
 
 ExpandableModule {
     id: audioModule
 
-    property var pwAudio: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.audio : null
-    property bool isMuted: pwAudio ? pwAudio.muted : false
-    property real currentVolume: pwAudio ? pwAudio.volume : 0.0
+    readonly property var pwAudio: SystemServices.pwAudio
+    readonly property bool isMuted: SystemServices.audioMuted
+    readonly property real currentVolume: SystemServices.audioVolume
 
     pillPercent: bodyExpanded ? 0 : Math.round(currentVolume * 100)
     pillText: {
@@ -24,100 +25,11 @@ ExpandableModule {
     expandedPillLabel: "Audio"
 
     function getNode(nodeId) {
-        if (!Pipewire || !Pipewire.nodes || !Pipewire.nodes.values) return null
-        var vals = Pipewire.nodes.values
-        for (var i = 0; i < vals.length; ++i) {
-            if (vals[i] && vals[i].id === nodeId) return vals[i]
-        }
-        return null
+        return SystemServices.getAudioNode(nodeId)
     }
 
-    PwObjectTracker {
-        objects: {
-            var arr = [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
-            if (Pipewire && Pipewire.nodes && Pipewire.nodes.values) {
-                for (var i = 0; i < Pipewire.nodes.values.length; ++i) {
-                    var n = Pipewire.nodes.values[i]
-                    if (n && (n.isSink || (n.properties && n.properties["media.class"] === "Audio/Sink"))) {
-                        arr.push(n)
-                    }
-                }
-            }
-            return arr
-        }
-    }
-
-    ListModel {
-        id: sinksListModel
-    }
-
-    ListModel {
-        id: sourcesListModel
-    }
-
-    property alias sinksModel: sinksListModel
-    property alias sourcesModel: sourcesListModel
-
-    function updateDevices() {
-        sinksListModel.clear()
-        sourcesListModel.clear()
-
-        var defaultSink = (Pipewire && Pipewire.defaultAudioSink) ? Pipewire.defaultAudioSink : null
-        var defaultSource = (Pipewire && Pipewire.defaultAudioSource) ? Pipewire.defaultAudioSource : null
-
-        if (Pipewire && Pipewire.nodes && Pipewire.nodes.values) {
-            var vals = Pipewire.nodes.values
-            for (var i = 0; i < vals.length; ++i) {
-                var n = vals[i]
-                if (!n || n.isStream) continue
-
-                var p = n.properties || {}
-                var mediaClass = p["media.class"] || ""
-                var desc = (n.description && n.description.length) ? n.description : ((n.nickname && n.nickname.length) ? n.nickname : n.name)
-
-                // Skip monitor sources.
-                if (n.name && n.name.indexOf(".monitor") !== -1) continue
-
-                if (n.isSink || mediaClass === "Audio/Sink") {
-                    if (!desc) desc = "sink:" + (n.id !== undefined ? n.id : i)
-
-                    var sinkIconStr = "";
-                    var sinkTypeInfo = ((p["device.form_factor"] || "") + " " + (p["device.icon_name"] || "") + " " + (p["device.bus"] || "") + " " + desc).toLowerCase();
-
-                    if (sinkTypeInfo.includes("headset") || sinkTypeInfo.includes("headphone") || sinkTypeInfo.includes("hyperx")) sinkIconStr = "";
-                    else if (sinkTypeInfo.includes("bluetooth") || sinkTypeInfo.includes("bluez")) sinkIconStr = "";
-                    else if (sinkTypeInfo.includes("hdmi") || sinkTypeInfo.includes("displayport")) sinkIconStr = "󰽟";
-                    else if (sinkTypeInfo.includes("iec958") || sinkTypeInfo.includes("speaker")) sinkIconStr = "󰓃";
-                    else if (sinkTypeInfo.includes("usb")) sinkIconStr = "󰟀";
-
-                    var sinkActive = false
-                    if (defaultSink) {
-                        if ((defaultSink.name && n.name && defaultSink.name === n.name) || (defaultSink.id !== undefined && n.id !== undefined && defaultSink.id === n.id)) {
-                            sinkActive = true
-                        }
-                    }
-                    sinksListModel.append({ "name": desc, "active": sinkActive, "id": n.id, "icon": sinkIconStr })
-                } else if (mediaClass === "Audio/Source" || mediaClass.indexOf("Source") !== -1 || (!n.isSink && n.audio !== null)) {
-                    if (!desc) desc = "source:" + (n.id !== undefined ? n.id : i)
-
-                    var srcIconStr = "";
-                    var srcTypeInfo = ((p["device.form_factor"] || "") + " " + (p["device.icon_name"] || "") + " " + (p["device.bus"] || "") + " " + desc).toLowerCase();
-
-                    if (srcTypeInfo.includes("headset") || srcTypeInfo.includes("headphone") || srcTypeInfo.includes("hyperx")) srcIconStr = "󰋎";
-                    else if (srcTypeInfo.includes("bluetooth") || srcTypeInfo.includes("bluez")) srcIconStr = "";
-                    else if (srcTypeInfo.includes("usb")) srcIconStr = "󰍬";
-
-                    var srcActive = false
-                    if (defaultSource) {
-                        if ((defaultSource.name && n.name && defaultSource.name === n.name) || (defaultSource.id !== undefined && n.id !== undefined && defaultSource.id === n.id)) {
-                            srcActive = true
-                        }
-                    }
-                    sourcesListModel.append({ "name": desc, "active": srcActive, "id": n.id, "icon": srcIconStr })
-                }
-            }
-        }
-    }
+    readonly property var sinksModel: SystemServices.sinksModel
+    readonly property var sourcesModel: SystemServices.sourcesModel
 
     cardWidth: 280
     dropdownAlignment: "center"
@@ -133,8 +45,11 @@ ExpandableModule {
         }
     }
 
-    dropdownContent: [
-        BaseCard {
+    dropdownComponent: Component {
+        ColumnLayout {
+            spacing: Theme.cardMargin
+
+            BaseCard {
             id: sinkCard
                     Layout.fillWidth: true
                     implicitHeight: headerBar.height + sinkCol.implicitHeight + Theme.cardPadding * 2
@@ -165,7 +80,7 @@ ExpandableModule {
                         spacing: 5
 
                         Repeater {
-                            model: sinksListModel
+                            model: audioModule.sinksModel
                             delegate: ListButton {
                                 id: sinkBtn
                                 required property var modelData
@@ -264,7 +179,7 @@ ExpandableModule {
                             }
                         }
                     }
-                },
+                }
 
                 BaseCard {
                     id: sourceCard
@@ -299,7 +214,7 @@ ExpandableModule {
                         spacing: 5
 
                         Repeater {
-                            model: sourcesListModel
+                            model: audioModule.sourcesModel
                             delegate: ListButton {
                                 id: sourceBtn
                                 required property var modelData
@@ -340,21 +255,7 @@ ExpandableModule {
                         }
                     }
                 }
-    ]
-
-    Component.onCompleted: {
-        audioModule.updateDevices()
-    }
-
-    Connections {
-        target: Pipewire
-        function onReadyChanged() { audioModule.updateDevices() }
-    }
-
-    Connections {
-        target: Pipewire.nodes
-        function onObjectInsertedPost() { audioModule.updateDevices() }
-        function onObjectRemovedPost() { audioModule.updateDevices() }
+        }
     }
 
     Process {

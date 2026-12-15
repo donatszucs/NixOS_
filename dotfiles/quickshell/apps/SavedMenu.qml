@@ -1,10 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
-import Quickshell
 import Quickshell.Io
 
 import "../elements"
+import "../services"
 
 Rectangle {
     id: savedPanel
@@ -14,6 +13,8 @@ Rectangle {
     property string screenName: ""
     property var slots: []
     property int selectedIndex: -1
+    property bool _slotsLoaded: false
+    property string _pendingAddText: ""
 
     focus: expanded
     color: "transparent"
@@ -163,11 +164,18 @@ Rectangle {
                 }
             }
             savedPanel.loadAccumulator = "";
+            savedPanel._slotsLoaded = true;
+            if (savedPanel._pendingAddText !== "") {
+                var pending = savedPanel._pendingAddText;
+                savedPanel._pendingAddText = "";
+                savedPanel.addSlot(pending);
+            }
         }
     }
 
     function loadSlots() {
         savedPanel.loadAccumulator = "";
+        loadProc.running = false;
         loadProc.running = true;
     }
 
@@ -200,7 +208,12 @@ Rectangle {
         }
         onExited: (code, status) => {
             if (code === 0 && savedPanel.clipboardAccumulator.length > 0) {
-                savedPanel.addSlot(savedPanel.clipboardAccumulator);
+                if (!savedPanel._slotsLoaded) {
+                    savedPanel._pendingAddText = savedPanel.clipboardAccumulator;
+                    savedPanel.loadSlots();
+                } else {
+                    savedPanel.addSlot(savedPanel.clipboardAccumulator);
+                }
             }
             savedPanel.clipboardAccumulator = "";
         }
@@ -227,10 +240,6 @@ Rectangle {
         ]
     }
 
-    Component.onCompleted: {
-        savedPanel.loadSlots();
-    }
-
     RowLayout {
         id: mainLayout
         anchors.bottom: parent.bottom
@@ -253,7 +262,7 @@ Rectangle {
         Rectangle {
             id: containerRect
             implicitHeight: savedPanel.implicitHeight
-            implicitWidth: contentRow.implicitWidth + 24
+            implicitWidth: contentLoader.item ? (contentLoader.item.implicitWidth + 24) : 120
             color: Qt.rgba(Theme.dark.base.r, Theme.dark.base.g, Theme.dark.base.b, Theme.moduleOpacity)
             topLeftRadius: Theme.expandedModuleRadius - Theme.pillExpandedMargin
             topRightRadius: Theme.expandedModuleRadius - Theme.pillExpandedMargin
@@ -267,98 +276,11 @@ Rectangle {
                 NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic }
             }
 
-            RowLayout {
-                id: contentRow
+            Loader {
+                id: contentLoader
                 anchors.centerIn: parent
-                spacing: 6
-
-                Text {
-                    visible: savedPanel.slots.length === 0
-                    text: "No saved items (click + to add clipboard)"
-                    color: Theme.textPrimary
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontSize - 2
-                    opacity: 0.55
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.leftMargin: 6
-                    Layout.rightMargin: 4
-                }
-
-                Row {
-                    id: slotsRow
-                    spacing: 6
-                    Layout.alignment: Qt.AlignVCenter
-                    visible: savedPanel.slots.length > 0
-
-                    Repeater {
-                        model: savedPanel.slots
-
-                        delegate: ModuleButton {
-                            id: slotBtn
-                            required property int index
-                            required property var modelData
-
-                            readonly property string itemText: typeof modelData === "string" ? modelData : modelData.text
-                            readonly property bool isEmoji: itemText.length <= 2
-                            readonly property bool isSelected: savedPanel.selectedIndex === index
-
-                            variant: isSelected ? "light" : "neutral"
-                            radius: height / 2
-                            border.width: 0
-
-                            implicitHeight: 32
-                            implicitWidth: isEmoji ? 38 : Math.min(180, Math.max(52, marqueeItem.implicitWidth + 24))
-                            label: isEmoji ? itemText : ""
-                            textFont: 18
-                            cursorShape: Qt.PointingHandCursor
-                            Layout.alignment: Qt.AlignVCenter
-
-                            HoverMarqueeText {
-                                id: marqueeItem
-                                visible: !slotBtn.isEmoji
-                                anchors.centerIn: parent
-                                width: Math.min(implicitWidth, slotBtn.width - 20)
-
-                                text: slotBtn.itemText
-                                textMaxWidth: 156
-                                textColor: slotBtn.textColor
-                                fontFamily: Theme.font
-                                pixelSize: Theme.fontSize - 1
-                                fontBold: true
-                                forceHovered: slotBtn.hovered
-                                horizontalAlignment: Text.AlignHCenter
-                            }
-
-                            onClicked: {
-                                savedPanel.pasteSlot(itemText)
-                            }
-
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: {
-                                    savedPanel.removeSlot(index)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ModuleButton {
-                    id: addBtn
-                    variant: "light"
-                    radius: height / 2
-                    border.width: 0
-                    implicitHeight: 32
-                    implicitWidth: 36
-                    label: "󰐕"
-                    textFont: Theme.fontSize + 2
-                    cursorShape: Qt.PointingHandCursor
-                    Layout.alignment: Qt.AlignVCenter
-
-                    onClicked: {
-                        savedPanel.triggerAddClipboard()
-                    }
-                }
+                active: savedPanel.expanded || savedPanel.implicitHeight > 0.5
+                sourceComponent: savedRowComponent
             }
         }
 
@@ -372,6 +294,103 @@ Rectangle {
             Layout.alignment: Qt.AlignBottom
             expandingV: savedPanel.expanded
             expandingH: savedPanel.expanded
+        }
+    }
+
+    Component {
+        id: savedRowComponent
+
+        RowLayout {
+            id: contentRow
+            spacing: 6
+
+            Text {
+                visible: savedPanel.slots.length === 0
+                text: "No saved items (click + to add clipboard)"
+                color: Theme.textPrimary
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSize - 2
+                opacity: 0.55
+                Layout.alignment: Qt.AlignVCenter
+                Layout.leftMargin: 6
+                Layout.rightMargin: 4
+            }
+
+            Row {
+                id: slotsRow
+                spacing: 6
+                Layout.alignment: Qt.AlignVCenter
+                visible: savedPanel.slots.length > 0
+
+                Repeater {
+                    model: savedPanel.slots
+
+                    delegate: ModuleButton {
+                        id: slotBtn
+                        required property int index
+                        required property var modelData
+
+                        readonly property string itemText: typeof modelData === "string" ? modelData : modelData.text
+                        readonly property bool isEmoji: itemText.length <= 2
+                        readonly property bool isSelected: savedPanel.selectedIndex === index
+
+                        variant: isSelected ? "light" : "neutral"
+                        radius: height / 2
+                        border.width: 0
+
+                        implicitHeight: 32
+                        implicitWidth: isEmoji ? 38 : Math.min(180, Math.max(52, marqueeItem.implicitWidth + 24))
+                        label: isEmoji ? itemText : ""
+                        textFont: 18
+                        cursorShape: Qt.PointingHandCursor
+                        Layout.alignment: Qt.AlignVCenter
+
+                        HoverMarqueeText {
+                            id: marqueeItem
+                            visible: !slotBtn.isEmoji
+                            anchors.centerIn: parent
+                            width: Math.min(implicitWidth, slotBtn.width - 20)
+
+                            text: slotBtn.itemText
+                            textMaxWidth: 156
+                            textColor: slotBtn.textColor
+                            fontFamily: Theme.font
+                            pixelSize: Theme.fontSize - 1
+                            fontBold: true
+                            forceHovered: slotBtn.hovered
+                            horizontalAlignment: Text.AlignHCenter
+                        }
+
+                        onClicked: {
+                            savedPanel.pasteSlot(itemText)
+                        }
+
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: {
+                                savedPanel.removeSlot(index)
+                            }
+                        }
+                    }
+                }
+            }
+
+            ModuleButton {
+                id: addBtn
+                variant: "light"
+                radius: height / 2
+                border.width: 0
+                implicitHeight: 32
+                implicitWidth: 36
+                label: "󰐕"
+                textFont: Theme.fontSize + 2
+                cursorShape: Qt.PointingHandCursor
+                Layout.alignment: Qt.AlignVCenter
+
+                onClicked: {
+                    savedPanel.triggerAddClipboard()
+                }
+            }
         }
     }
 }

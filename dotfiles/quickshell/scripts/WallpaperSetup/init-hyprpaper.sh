@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+CONFIG_ONLY=0
+if [ "${1:-}" = "--config-only" ]; then
+    CONFIG_ONLY=1
+fi
+
 CONF_FILE="$HOME/nixos-config/dotfiles/hypr/hyprpaper.conf"
 TEMPS_DIR="$HOME/nixos-config/dotfiles/hypr/temps"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,26 +14,31 @@ mkdir -p "$TEMPS_DIR"
 
 echo "" > "$CONF_FILE"
 
-MONITORS=$(hyprctl monitors -j | jq -r '.[] | .name')
-
-for MON in $MONITORS; do
+while IFS=$'\t' read -r MON W H; do
+    [ -n "$MON" ] || continue
     LINK="$TEMPS_DIR/wallpaper_$MON"
-    
+
     # Create placeholder symlink when target is missing or dangling.
     if [ ! -e "$LINK" ]; then
         rm -f "$LINK"
         ln -s "$DEFAULT" "$LINK"
     fi
 
+    ORIG="$(readlink -f "$LINK")"
+    SCALED="$("$DIR/cache-wallpaper.sh" scale-for-monitor "$ORIG" "$MON" "$W" "$H")"
+    if [ -z "$SCALED" ] || [ ! -f "$SCALED" ]; then
+        SCALED="$LINK"
+    fi
+
     {
         echo "wallpaper {"
         echo "    monitor = $MON"
-        echo "    path = $LINK"
+        echo "    path = $SCALED"
         echo "    fit_mode = cover"
         echo "}"
         echo ""
     } >> "$CONF_FILE"
-done
+done < <(hyprctl monitors -j | jq -r '.[] | "\(.name)\t\(.width)\t\(.height)"')
 
 {
     echo "wallpaper {"
@@ -40,4 +50,6 @@ done
     echo "splash = false"
 } >> "$CONF_FILE"
 
-hyprpaper
+if [ "$CONFIG_ONLY" -eq 0 ]; then
+    exec hyprpaper
+fi

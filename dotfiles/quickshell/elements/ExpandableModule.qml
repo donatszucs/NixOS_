@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import "../services"
 
 ModuleButton {
     id: root
@@ -54,7 +55,8 @@ ModuleButton {
 
     property bool pillDropped: false
     property bool bodyExpanded: false
-    property real expandedHeight: _dropdownColumn.children.length > 0
+    readonly property bool _hasDropdownItems: root.dropdownComponent !== null ? _dropdownLoader.active : (_dropdownColumn.children.length > 1)
+    property real expandedHeight: _hasDropdownItems
         ? (_dropdownColumn.implicitHeight + Theme.moduleHeight + titleBarHeight + Theme.dropdownMargin)
         : (Theme.moduleHeight * 2)
     property real _stage2Height: bodyExpanded ? Math.max(Theme.moduleHeight, expandedHeight - Theme.moduleHeight) : Theme.moduleHeight
@@ -440,11 +442,12 @@ ModuleButton {
     readonly property bool contentVisible: expanded || pillDropped || bodyExpanded
                                         || _heightAnim.running || _overlayWidthAnim.running
                                         || _opacityAnim.running || _headerPillYAnim.running
-                                        || contentOpacity > 0.01 || implicitHeight > Theme.moduleHeight + 1
+                                        || contentOpacity > 0.01 || _headerPill.y > 0.5
 
     property alias overlay: _overlay
     property alias dropdownLayout: _dropdownColumn
     property alias dropdownContent: _dropdownColumn.data
+    property Component dropdownComponent: null
 
     property real expandedDropdownWidth: cardWidth > 0 ? (cardWidth + Theme.dropdownMargin * 2) : root.implicitWidth
     property string dropdownAlignment: "right"
@@ -520,7 +523,7 @@ ModuleButton {
 
         ColumnLayout {
             id: _dropdownColumn
-            visible: children.length > 0 && root.contentVisible
+            visible: root._hasDropdownItems && root.contentVisible
             opacity: root.contentOpacity
             width: root.cardWidth > 0 ? root.cardWidth : implicitWidth
             spacing: Theme.cardMargin
@@ -528,6 +531,14 @@ ModuleButton {
                 top: parent.top
                 topMargin: root.titleBarHeight
                 horizontalCenter: parent.horizontalCenter
+            }
+
+            Loader {
+                id: _dropdownLoader
+                active: root.dropdownComponent !== null && root.contentVisible
+                visible: active
+                sourceComponent: root.dropdownComponent
+                Layout.fillWidth: true
             }
 
             scale: root.bodyExpanded ? 1 : 0

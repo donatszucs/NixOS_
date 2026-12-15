@@ -5,29 +5,25 @@ import Quickshell.Services.Mpris
 import QtQuick.Effects
 
 import "../elements"
+import "../services"
 
 ExpandableModule {
     id: nowPlayingModule
     collapsedBottomRightRadius: Theme.moduleEdgeRadius
     extraHovered: collapsedRowHover.hovered || collapsedTitleText.hovered
 
-    property string titleText: "Nothing playing"
-    property string authorText: "Unknown artist"
-    property string albumText: ""
-    property string playPauseIcon: ""
+    readonly property string titleText: SystemServices.titleText
+    readonly property string authorText: SystemServices.authorText
+    readonly property string albumText: SystemServices.albumText
+    readonly property string playPauseIcon: SystemServices.playPauseIcon
     property string defaultPlayerIcon: "󰎆"
     property string defaultPlayerIconSource: ""
 
-    property bool hasPlayer: currentPlayer !== null
+    readonly property bool hasPlayer: SystemServices.hasPlayer
     // Retained for ExpandableModule and Bar compatibility.
-    property bool isPlaying: hasPlayer
+    readonly property bool isPlaying: hasPlayer
 
-    property bool _optimisticPlaying: false
-    property bool _hasOptimisticPlaying: false
-    readonly property bool isMediaPlaying: _hasOptimisticPlaying
-        ? _optimisticPlaying
-        : (currentPlayer ? currentPlayer.isPlaying : false)
-
+    readonly property bool isMediaPlaying: SystemServices.isMediaPlaying
     readonly property bool isNothingPlaying: !hasPlayer || titleText === "Nothing playing"
     readonly property bool showPlayerIcon: expanded || !isNothingPlaying
 
@@ -43,21 +39,34 @@ ExpandableModule {
         }
     }
 
-    property var currentPlayer: null
-    property var manualPlayerOverride: null
-    property int playerCount: 0
-    property var playersList: []
+    property bool _expandedRegistered: false
+    onBodyExpandedChanged: {
+        if (bodyExpanded && !_expandedRegistered) {
+            _expandedRegistered = true
+            SystemServices.registerNowPlayingExpanded()
+        } else if (!bodyExpanded && _expandedRegistered) {
+            _expandedRegistered = false
+            SystemServices.unregisterNowPlayingExpanded()
+        }
+    }
+    Component.onDestruction: {
+        if (_expandedRegistered) {
+            _expandedRegistered = false
+            SystemServices.unregisterNowPlayingExpanded()
+        }
+    }
 
-    // Prevent carousel and player sync feedback loops.
-    property bool _syncingCarousel: false
+    readonly property var currentPlayer: SystemServices.currentPlayer
+    readonly property int playerCount: SystemServices.playerCount
+    readonly property var playersList: SystemServices.playersList
 
-    property real currentPosition: 0
-    property real trackLength: 0
-    property bool scrubbing: false
+    readonly property real currentPosition: SystemServices.currentPosition
+    readonly property real trackLength: SystemServices.trackLength
+    readonly property bool scrubbing: SystemServices.scrubbing
 
-    readonly property bool canPrev: currentPlayer && currentPlayer.canGoPrevious !== false
-    readonly property bool canNext: currentPlayer && currentPlayer.canGoNext !== false
-    readonly property bool canSeek: currentPlayer && (currentPlayer.canSeek || currentPlayer.positionSupported) && trackLength > 0
+    readonly property bool canPrev: SystemServices.canPrev
+    readonly property bool canNext: SystemServices.canNext
+    readonly property bool canSeek: SystemServices.canSeek
 
     readonly property bool showProgressBorder: !bodyExpanded && hasPlayer && trackLength > 0
 
@@ -71,40 +80,8 @@ ExpandableModule {
     cardWidth: 260
     readonly property real artStageWidth: cardWidth
 
-    Image {
-        id: activeArtDetector
-        visible: false
-        asynchronous: false
-        sourceSize.width: 560
-        source: (currentPlayer && currentPlayer.trackArtUrl) ? currentPlayer.trackArtUrl : ""
-        onStatusChanged: nowPlayingModule._updateCachedAspect()
-        onImplicitWidthChanged: nowPlayingModule._updateCachedAspect()
-        onImplicitHeightChanged: nowPlayingModule._updateCachedAspect()
-    }
-
-    property real _cachedAspect: 1.0
-    function _updateCachedAspect() {
-        if (!currentPlayer || !currentPlayer.trackArtUrl) {
-            _cachedAspect = 1.0
-        } else if (activeArtDetector.status === Image.Ready && activeArtDetector.implicitWidth > 0 && activeArtDetector.implicitHeight > 0) {
-            _cachedAspect = Math.max(0.65, Math.min(2.8, activeArtDetector.implicitWidth / activeArtDetector.implicitHeight))
-        }
-    }
-
-    readonly property Item activeDelegate: (playerCarousel.currentItem && playerCarousel.currentItem.modelData === currentPlayer)
-        ? playerCarousel.currentItem
-        : null
-    readonly property bool artReady: (activeDelegate && activeDelegate.artReady)
-        || (activeArtDetector.status === Image.Ready && activeArtDetector.implicitWidth > 0 && activeArtDetector.implicitHeight > 0)
-    readonly property real currentAspect: {
-        if (!currentPlayer || !currentPlayer.trackArtUrl) return 1.0
-        if (activeDelegate && activeDelegate.artReady) return activeDelegate.imgAspect
-        if (activeArtDetector.status === Image.Ready && activeArtDetector.implicitWidth > 0 && activeArtDetector.implicitHeight > 0) {
-            return Math.max(0.65, Math.min(2.8, activeArtDetector.implicitWidth / activeArtDetector.implicitHeight))
-        }
-        if (activeDelegate) return activeDelegate.imgAspect
-        return _cachedAspect
-    }
+    readonly property bool artReady: SystemServices.artReady
+    readonly property real currentAspect: SystemServices.artAspect
     readonly property real targetThumbnailHeight: Math.max(90, Math.round(artStageWidth / currentAspect))
     readonly property real targetCardHeight: Theme.cardHeaderHeight + targetThumbnailHeight
 
@@ -143,16 +120,7 @@ ExpandableModule {
 
     wheelScrollEnabled: true
     wheelScrollWhenCollapsed: true
-    onWheelStep: (direction) => {
-        if (nowPlayingModule.playerCount <= 1) return
-        if (direction < 0) {
-            if (playerCarousel.currentIndex > 0)
-                playerCarousel.decrementCurrentIndex()
-        } else {
-            if (playerCarousel.currentIndex < playerCarousel.count - 1)
-                playerCarousel.incrementCurrentIndex()
-        }
-    }
+    onWheelStep: (direction) => SystemServices.stepPlayer(direction)
 
     function formatTime(seconds, forceHours, forceDays) {
         if (isNaN(seconds) || seconds === undefined || seconds === null || seconds < 0) {
@@ -237,223 +205,10 @@ ExpandableModule {
         return id
     }
 
-    function resetState() {
-        currentPlayer = null
-        manualPlayerOverride = null
-        playerCount = 0
-        playersList = []
-        titleText = "Nothing playing"
-        authorText = "Unknown artist"
-        albumText = ""
-        playPauseIcon = ""
-        currentPosition = 0
-        trackLength = 0
-        scrubbing = false
-        _hasOptimisticPlaying = false
-    }
-
-    function updateFromPlayer() {
-        if (!currentPlayer) {
-            resetState()
-            return
-        }
-        _hasOptimisticPlaying = false
-        playPauseIcon = currentPlayer.isPlaying ? "" : ""
-        titleText = (currentPlayer.trackTitle || "").trim() || "Nothing playing"
-        authorText = (currentPlayer.trackArtist || "").trim() || "Unknown artist"
-        albumText = (currentPlayer.trackAlbum || "").trim()
-        trackLength = currentPlayer.length || 0
-        if (!scrubbing) {
-            currentPosition = currentPlayer.position || 0
-        }
-    }
-
-    function pickPlayer() {
-        if (!Mpris || !Mpris.players) { resetState(); return }
-
-        var raw = []
-        for (var i = 0; i < Mpris.players.values.length; i++) {
-            var p = Mpris.players.values[i]
-            if (p) raw.push(p)
-        }
-
-        // Collect titles from players with art or artist metadata to filter bare duplicates.
-        var realTitles = []
-        for (var ri = 0; ri < raw.length; ri++) {
-            if (raw[ri].trackArtUrl || (raw[ri].trackArtist || "").trim())
-                realTitles.push((raw[ri].trackTitle || "").trim())
-        }
-
-        var players = []
-        for (var fi = 0; fi < raw.length; fi++) {
-            var fp = raw[fi]
-            if (fp.trackArtUrl || (fp.trackArtist || "").trim()) {
-                players.push(fp)
-                continue
-            }
-            var fTitle = (fp.trackTitle || "").trim()
-            var dominated = false
-            if (fTitle) {
-                for (var r = 0; r < realTitles.length; r++) {
-                    if (realTitles[r] && (fTitle.indexOf(realTitles[r]) !== -1 || realTitles[r].indexOf(fTitle) !== -1)) {
-                        dominated = true
-                        break
-                    }
-                }
-            }
-            if (!dominated) players.push(fp)
-        }
-
-        if (players.length === 0) { resetState(); return }
-
-        if (!playersListEqual(playersList, players)) {
-            _syncingCarousel = true
-            playersList = players
-            _syncingCarousel = false
-        }
-        playerCount = players.length
-
-        if (manualPlayerOverride) {
-            var found = false
-            for (var j = 0; j < players.length; j++) {
-                if (players[j] === manualPlayerOverride) { found = true; break }
-            }
-            if (!found) manualPlayerOverride = null
-        }
-
-        // Priority: manual override > first playing > first listed.
-        var pick = null
-        if (manualPlayerOverride) {
-            pick = manualPlayerOverride
-        } else {
-            for (var k = 0; k < players.length; k++) {
-                if (players[k].isPlaying) { pick = players[k]; break }
-                if (!pick) pick = players[k]
-            }
-        }
-
-        currentPlayer = pick
-        _updateCachedAspect()
-        updateFromPlayer()
-
-        if (playersList.length > 0) {
-            _syncingCarousel = true
-            for (var ci = 0; ci < playersList.length; ci++) {
-                if (playersList[ci] === currentPlayer) {
-                    playerCarousel.currentIndex = ci
-                    break
-                }
-            }
-            _syncingCarousel = false
-        }
-    }
-
-    function playersListEqual(a, b) {
-        if (!a || !b) return false
-        if (a.length !== b.length) return false
-        for (var i = 0; i < a.length; i++) {
-            if (a[i] !== b[i]) return false
-        }
-        return true
-    }
-
-    function doTogglePlay() {
-        if (!currentPlayer) return
-        var willPlay = !isMediaPlaying
-        _hasOptimisticPlaying = true
-        _optimisticPlaying = willPlay
-        playPauseIcon = willPlay ? "" : ""
-
-        if (currentPlayer.canTogglePlaying || currentPlayer.togglePlaying) {
-            currentPlayer.togglePlaying()
-        } else if (currentPlayer.isPlaying && (currentPlayer.canPause || currentPlayer.pause)) {
-            currentPlayer.pause()
-        } else if (!currentPlayer.isPlaying && (currentPlayer.canPlay || currentPlayer.play)) {
-            currentPlayer.play()
-        }
-    }
-
-    function doPrevious() {
-        if (!currentPlayer) return
-        if (currentPlayer.canGoPrevious !== false && currentPlayer.previous) {
-            currentPlayer.previous()
-        }
-    }
-
-    function doNext() {
-        if (!currentPlayer) return
-        if (currentPlayer.canGoNext !== false && currentPlayer.next) {
-            currentPlayer.next()
-        }
-    }
-
-    function doStop() {
-        if (!currentPlayer) return
-        if (currentPlayer.stop) {
-            currentPlayer.stop()
-            _hasOptimisticPlaying = true
-            _optimisticPlaying = false
-            playPauseIcon = ""
-        }
-    }
-
-    Connections {
-        target: Mpris.players
-        function onValuesChanged() {
-            nowPlayingModule.pickPlayer()
-        }
-    }
-
-    Connections {
-        target: nowPlayingModule.currentPlayer
-        function onIsPlayingChanged() { nowPlayingModule.updateFromPlayer() }
-        function onPlaybackStateChanged() { nowPlayingModule.updateFromPlayer() }
-        function onTrackTitleChanged() { nowPlayingModule.updateFromPlayer() }
-        function onTrackArtistChanged() { nowPlayingModule.updateFromPlayer() }
-        function onTrackAlbumChanged() { nowPlayingModule.updateFromPlayer() }
-        function onTrackArtUrlChanged() { nowPlayingModule.updateFromPlayer() }
-        function onLengthChanged() {
-            if (nowPlayingModule.currentPlayer) {
-                nowPlayingModule.trackLength = nowPlayingModule.currentPlayer.length || 0
-            }
-        }
-        function onPositionChanged() {
-            if (nowPlayingModule.currentPlayer && !nowPlayingModule.scrubbing) {
-                nowPlayingModule.currentPosition = nowPlayingModule.currentPlayer.position || 0
-            }
-        }
-    }
-
-    Timer {
-        id: positionTimer
-        interval: nowPlayingModule.bodyExpanded ? 250 : 1000
-        running: !SharedState.vramSavingMode && nowPlayingModule.currentPlayer !== null && nowPlayingModule.currentPlayer.isPlaying
-        repeat: true
-        onTriggered: {
-            if (!nowPlayingModule.scrubbing && nowPlayingModule.currentPlayer && nowPlayingModule.currentPlayer.positionSupported) {
-                nowPlayingModule.currentPosition = nowPlayingModule.currentPlayer.position || 0
-            }
-        }
-    }
-
-    // Fallback poll for players that do not emit D-Bus property signals.
-    Timer {
-        interval: 1000
-        running: !SharedState.vramSavingMode
-        repeat: true
-        onTriggered: pickPlayer()
-    }
-
-    Connections {
-        target: SharedState
-        function onVramSavingModeChanged() {
-            if (!SharedState.vramSavingMode) {
-                nowPlayingModule.pickPlayer()
-            }
-        }
-    }
-
-    Component.onCompleted: pickPlayer()
+    function doTogglePlay() { SystemServices.doTogglePlay() }
+    function doPrevious()   { SystemServices.doPrevious() }
+    function doNext()       { SystemServices.doNext() }
+    function doStop()       { SystemServices.doStop() }
 
     Component {
         id: artPlaceholder
@@ -582,8 +337,11 @@ ExpandableModule {
         }
     }
 
-    dropdownContent: [
-        BaseCard {
+    dropdownComponent: Component {
+        ColumnLayout {
+            spacing: Theme.cardMargin
+
+            BaseCard {
             id: carouselPanel
             Layout.fillWidth: true
             implicitHeight: nowPlayingModule.cardHeight
@@ -687,16 +445,35 @@ ExpandableModule {
                         cacheBuffer: 10000
                         spacing: 0
 
-                        onCurrentIndexChanged: {
-                            if (nowPlayingModule._syncingCarousel) return
-                            if (nowPlayingModule.playersList.length === 0) return
-                            if (currentIndex < 0 || currentIndex >= nowPlayingModule.playersList.length) return
-
-                            var p = nowPlayingModule.playersList[currentIndex]
-                            if (nowPlayingModule.manualPlayerOverride !== p) {
-                                nowPlayingModule.manualPlayerOverride = p
-                                nowPlayingModule.pickPlayer()
+                        property bool _initialized: false
+                        function syncIndex(immediate) {
+                            var idx = SystemServices.currentPlayerIndex
+                            if (idx < 0 || idx >= count) return
+                            if (immediate) {
+                                var prevDur = highlightMoveDuration
+                                highlightMoveDuration = 0
+                                currentIndex = idx
+                                positionViewAtIndex(idx, ListView.SnapPosition)
+                                highlightMoveDuration = prevDur
+                            } else if (currentIndex !== idx) {
+                                currentIndex = idx
                             }
+                        }
+                        onCountChanged: {
+                            if (!_initialized && count > 0) {
+                                _initialized = true
+                                syncIndex(true)
+                            }
+                        }
+                        Component.onCompleted: {
+                            if (count > 0) {
+                                _initialized = true
+                                syncIndex(true)
+                            }
+                        }
+                        Connections {
+                            target: SystemServices
+                            function onCurrentPlayerIndexChanged() { playerCarousel.syncIndex(false) }
                         }
 
                         delegate: Item {
@@ -936,7 +713,7 @@ ExpandableModule {
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
                                                 if (playerCarousel.currentIndex !== dotDelegate.index) {
-                                                    playerCarousel.currentIndex = dotDelegate.index
+                                                    SystemServices.selectPlayerByIndex(dotDelegate.index)
                                                 }
                                             }
                                         }
@@ -1015,33 +792,34 @@ ExpandableModule {
                                     function updateSeek(mouseX) {
                                         if (!nowPlayingModule.currentPlayer || nowPlayingModule.trackLength <= 0) return
                                         var ratio = Math.max(0.0, Math.min(1.0, mouseX / width))
-                                        nowPlayingModule.currentPosition = ratio * nowPlayingModule.trackLength
+                                        SystemServices.seekTo(ratio * nowPlayingModule.trackLength)
                                     }
 
                                     onPressed: function(mouse) {
                                         if (!nowPlayingModule.currentPlayer || nowPlayingModule.trackLength <= 0) return
-                                        nowPlayingModule.scrubbing = true
+                                        SystemServices.scrubbing = true
                                         updateSeek(mouse.x)
                                     }
 
                                     onPositionChanged: function(mouse) {
-                                        if (nowPlayingModule.scrubbing) {
+                                        if (SystemServices.scrubbing) {
                                             updateSeek(mouse.x)
                                         }
                                     }
 
                                     onReleased: function(mouse) {
-                                        if (nowPlayingModule.scrubbing) {
-                                            updateSeek(mouse.x)
-                                            if (nowPlayingModule.currentPlayer && (nowPlayingModule.currentPlayer.canSeek || nowPlayingModule.currentPlayer.positionSupported)) {
-                                                nowPlayingModule.currentPlayer.position = nowPlayingModule.currentPosition
+                                        if (SystemServices.scrubbing) {
+                                            if (nowPlayingModule.currentPlayer && nowPlayingModule.trackLength > 0) {
+                                                var ratio = Math.max(0.0, Math.min(1.0, mouse.x / width))
+                                                SystemServices.commitSeek(ratio * nowPlayingModule.trackLength)
+                                            } else {
+                                                SystemServices.scrubbing = false
                                             }
-                                            nowPlayingModule.scrubbing = false
                                         }
                                     }
 
                                     onCanceled: {
-                                        nowPlayingModule.scrubbing = false
+                                        SystemServices.scrubbing = false
                                     }
                                 }
                             }
@@ -1103,5 +881,6 @@ ExpandableModule {
                     }
                 }
         }
-    ]
+        }
+    }
 }

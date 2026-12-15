@@ -5,6 +5,8 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.Notifications as Notif
 
+import "../elements"
+
 Item {
     id: root
 

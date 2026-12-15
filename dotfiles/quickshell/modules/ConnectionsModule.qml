@@ -1,11 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
-import Quickshell.Networking
-import Quickshell.Bluetooth
 
 import "../elements"
+import "../services"
 
 ExpandableModule {
     id: connectionsModule
@@ -14,22 +12,19 @@ ExpandableModule {
     cardWidth: 280
     property int textMaxWidth: cardWidth - 40
 
-    property string netIcon:     "󰈀"
-    property string netName:     "..."
-    property string netState:    "unknown"
-    property color netColor:     Theme.textPrimary
+    readonly property string netIcon:     SystemServices.netIcon
+    readonly property string netName:     SystemServices.netName
+    readonly property string netState:    SystemServices.netState
+    readonly property color  netColor:    SystemServices.netColor
 
-    readonly property var   btAdapter:   Bluetooth.defaultAdapter
-    readonly property bool  btPowered:   btAdapter ? btAdapter.enabled : false
-    readonly property var   btDevices:   btAdapter ? btAdapter.devices : null
-    property color btColor:     connectionsModule.btPowered ? Theme.statusBlue : Theme.statusDisabled
-    property bool btDevicesConnected: false
+    readonly property var    btAdapter:   SystemServices.btAdapter
+    readonly property bool   btPowered:   SystemServices.btPowered
+    readonly property var    btDevices:   SystemServices.btDevices
+    readonly property color  btColor:     SystemServices.btColor
+    readonly property bool   btDevicesConnected: SystemServices.btDevicesConnected
     property bool showUnpairedDevices: false
     onBtPoweredChanged: {
         if (!btPowered) showUnpairedDevices = false;
-        if (btPowered && btAdapter) {
-            try { btAdapter.pairable = true; } catch (e) {}
-        }
     }
 
     function getBtDeviceIcon(iconName, isConnected, isBusy) {
@@ -71,21 +66,21 @@ ExpandableModule {
     function trustBtDevice(dev)   { setBtDeviceTrust(dev, true); }
     function untrustBtDevice(dev) { setBtDeviceTrust(dev, false); }
 
-    property bool   phoneConnected: false
-    property bool   phonePaired: false
-    property string phoneDeviceId: ""
-    property string phoneName: "Pixel 8"
-    property string phoneType: "phone"
-    property string phoneProvider: "LAN"
-    property string phoneIp: ""
-    property bool   phoneBatteryAvailable: false
-    property int    phoneBatteryPercent: -1
-    property bool   phoneCharging: false
-    property int    phoneSignalStrength: -1
-    property string phoneNetworkType: "Cellular"
-    property bool   phonePollingActive: false
-    property string phoneActionStatus: ""
-    property string phoneBatteryPercentLabel: phoneBatteryPercent >= 0 ? (phoneBatteryPercent + "%") : "--"
+    readonly property bool   phoneConnected:         SystemServices.phoneConnected
+    readonly property bool   phonePaired:            SystemServices.phonePaired
+    readonly property string phoneDeviceId:          SystemServices.phoneDeviceId
+    readonly property string phoneName:              SystemServices.phoneName
+    readonly property string phoneType:              SystemServices.phoneType
+    readonly property string phoneProvider:          SystemServices.phoneProvider
+    readonly property string phoneIp:                SystemServices.phoneIp
+    readonly property bool   phoneBatteryAvailable:  SystemServices.phoneBatteryAvailable
+    readonly property int    phoneBatteryPercent:    SystemServices.phoneBatteryPercent
+    readonly property bool   phoneCharging:          SystemServices.phoneCharging
+    readonly property int    phoneSignalStrength:    SystemServices.phoneSignalStrength
+    readonly property string phoneNetworkType:       SystemServices.phoneNetworkType
+    readonly property bool   phonePollingActive:     SystemServices.phonePollingActive
+    readonly property string phoneActionStatus:      SystemServices.phoneActionStatus
+    readonly property string phoneBatteryPercentLabel: SystemServices.phoneBatteryPercentLabel
 
     function getPhoneSignalIcon(strength) {
         if (strength >= 4) return "󰢿";
@@ -94,48 +89,19 @@ ExpandableModule {
         if (strength === 1) return "󰢼";
         return "󰤯";
     }
-    
-    property bool   mouseBatteryAvailable: false
-    property int    mouseBatteryPercent: -1
-    property string mouseBatteryLabel: "Keychron M6S"
-    property string mouseBatteryState: "not available"
-    property string mouseBatteryPercentLabel: mouseBatteryPercent + "%"
-    property string mouseStatus: "disconnected"
-    property bool   mouseCharging: false
-    property bool   mousePollingActive: false
-    
+
+    readonly property bool   mouseBatteryAvailable:  SystemServices.mouseBatteryAvailable
+    readonly property int    mouseBatteryPercent:    SystemServices.mouseBatteryPercent
+    readonly property string mouseBatteryLabel:      SystemServices.mouseBatteryLabel
+    readonly property string mouseBatteryState:      SystemServices.mouseBatteryState
+    readonly property string mouseBatteryPercentLabel: SystemServices.mouseBatteryPercentLabel
+    readonly property string mouseStatus:            SystemServices.mouseStatus
+    readonly property bool   mouseCharging:          SystemServices.mouseCharging
+    readonly property bool   mousePollingActive:     SystemServices.mousePollingActive
+
     property int statusColumnWidth: 60
 
-    function updateBtStatus() {
-        let anyConnected = false;
-        for (let i = 0; i < deviceTracker.count; ++i) {
-            let trackerObj = deviceTracker.objectAt(i);
-            if (trackerObj && trackerObj.isDeviceConnected) {
-                anyConnected = true;
-                break;
-            }
-        }
-        btDevicesConnected = anyConnected;
-    }
-
-    // Track Bluetooth device connection state changes without visual delegates.
-    Instantiator {
-        id: deviceTracker
-        model: connectionsModule.btDevices ? connectionsModule.btDevices : []
-
-        delegate: QtObject {
-            required property var modelData
-
-            property bool isDeviceConnected: modelData && modelData.connected === true
-
-            onIsDeviceConnectedChanged: updateBtStatus()
-
-            Component.onCompleted: updateBtStatus()
-            Component.onDestruction: updateBtStatus()
-        }
-    }
-
-    property string btIcon: connectionsModule.btPowered ? (btDevicesConnected ? "󰂱" : "󰂯") : "󰂲"
+    readonly property string btIcon: SystemServices.btIcon
     pillPercent: 0
     pillVariant: "neutral"
     expandedPillLabel: "Connections"
@@ -212,8 +178,11 @@ ExpandableModule {
         }
     }
 
-    dropdownContent: [
-        Rectangle {
+    dropdownComponent: Component {
+        ColumnLayout {
+            spacing: Theme.cardMargin
+
+            Rectangle {
             id: pageSwitcher
                 Layout.fillWidth: true
                 Layout.preferredHeight: 38
@@ -324,7 +293,7 @@ ExpandableModule {
                         }
                     }
                 }
-            },
+            }
 
             BaseCard {
                 id: netModule
@@ -343,7 +312,7 @@ ExpandableModule {
                         anchors.left: parent.left
                         anchors.leftMargin: 15
                         anchors.verticalCenter: parent.verticalCenter
-                        onClicked: netOpen.running = true
+                        onClicked: SystemServices.openNetworkSettings()
                     },
 
                     Text {
@@ -382,7 +351,7 @@ ExpandableModule {
                         font.pixelSize: Theme.fontSize * 0.9
                     }
                 }
-            },
+            }
                             
             BaseCard {
                 id: btModule
@@ -401,7 +370,7 @@ ExpandableModule {
                         anchors.left: parent.left
                         anchors.leftMargin: 15
                         anchors.verticalCenter: parent.verticalCenter
-                        onClicked: btOpen.running = true
+                        onClicked: SystemServices.openBluetoothSettings()
                     },
 
                     Text {
@@ -779,7 +748,7 @@ ExpandableModule {
                         Layout.bottomMargin: 5
                     }
                 }
-            },
+            }
 
             BaseCard {
                 id: phoneModule
@@ -808,7 +777,7 @@ ExpandableModule {
                         anchors.right: parent.right
                         anchors.rightMargin: 15
                         anchors.verticalCenter: parent.verticalCenter
-                        onClicked: phoneAppProc.running = true
+                        onClicked: SystemServices.triggerPhoneApp()
                     }
                 ]
 
@@ -892,7 +861,7 @@ ExpandableModule {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: phoneAppProc.running = true
+                                onClicked: SystemServices.triggerPhoneApp()
                             }
                         }
 
@@ -1091,12 +1060,12 @@ ExpandableModule {
                                 implicitHeight: 26
                                 cursorShape: Qt.PointingHandCursor
                                 radius: Theme.cardButtonRadius
-                                onClicked: phoneAppProc.running = true
+                                onClicked: SystemServices.triggerPhoneApp()
                             }
                         }
                     }
                 }
-            },
+            }
 
             BaseCard {
                 id: mouseModule
@@ -1219,301 +1188,12 @@ ExpandableModule {
                     }
                 }
             }
-    ]
-
-    function updateNetworkStatus() {
-        var devs = (Networking.devices && Networking.devices.values) ? Networking.devices.values : [];
-        var bestDev = null;
-        var bestNet = null;
-        
-        for (var i = 0; i < devs.length; i++) {
-            var d = devs[i];
-            if (d && d.connected) {
-                bestDev = d;
-                // DeviceType.Wifi = 1, DeviceType.Wired = 2.
-                if (d.type === DeviceType.Wifi || d.type === 1) {
-                    var nets = (d.networks && d.networks.values) ? d.networks.values : [];
-                    for (var j = 0; j < nets.length; j++) {
-                        var net = nets[j];
-                        if (net && net.connected) {
-                            bestNet = net;
-                            break;
-                        }
-                    }
-                } else if (d.type === DeviceType.Wired || d.type === 2) {
-                    bestNet = null;
-                }
-                if (bestNet) break;
-            }
-        }
-        
-        if (bestDev) {
-            connectionsModule.netName  = bestNet ? bestNet.name : ((bestDev.type === DeviceType.Wired || bestDev.type === 2) ? "Ethernet" : bestDev.name);
-            connectionsModule.netState = "connected";
-            connectionsModule.netColor = Theme.statusGreen;
-            if (bestDev.type === DeviceType.Wifi || bestDev.type === 1) {
-                connectionsModule.netIcon = "󰤨";
-            } else if (bestDev.type === DeviceType.Wired || bestDev.type === 2) {
-                connectionsModule.netIcon = "󰈀";
-            } else {
-                connectionsModule.netIcon = "󰈂";
-            }
-        } else {
-            connectionsModule.netName  = "Disconnected";
-            connectionsModule.netState = "disconnected";
-            connectionsModule.netIcon  = "󰈂";
-            connectionsModule.netColor = Theme.statusRed;
         }
     }
 
-    Timer {
-        interval: 2000
-        running: !SharedState.vramSavingMode
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: connectionsModule.updateNetworkStatus()
-    }
-
-    Process {
-        id: netOpen
-        command: ["bash", "-c", "nm-connection-editor || gnome-control-center network || true"]
-    }
-
-    Process {
-        id: btOpen
-        command: ["bash", "-c", " overskride || blueman-manager || gnome-control-center bluetooth || true"]
-    }
-
-    Process {
-        id: mousePollProcess
-        command: ["sh", "-c", "mouse_monitor poll || ~/.nix-profile/bin/mouse_monitor poll"]
-        onRunningChanged: {
-            if (!running) {
-                connectionsModule.mousePollingActive = false;
-                peripheralsFile.reload();
-                updatePeripherals();
-            }
-        }
-    }
-
-    Timer {
-        id: mousePollSafetyTimer
-        interval: 3000
-        repeat: false
-        onTriggered: {
-            if (connectionsModule.mousePollingActive) {
-                connectionsModule.mousePollingActive = false;
-                peripheralsFile.reload();
-                updatePeripherals();
-            }
-        }
-    }
-
-    function triggerMousePoll() {
-        if (mousePollingActive) return;
-        mousePollingActive = true;
-        mousePollSafetyTimer.restart();
-        mousePollProcess.running = true;
-    }
-
-    FileView {
-        id: peripheralsFile
-        path: "/tmp/mouse_state.json"
-        blockLoading: true
-        watchChanges: true
-        onLoaded: updatePeripherals()
-        onFileChanged: updatePeripherals()
-        onTextChanged: updatePeripherals()
-    }
-
-    function updatePeripherals() {
-        var txt = peripheralsFile.text()
-        if (!txt || txt.trim() === "") {
-            connectionsModule.mouseBatteryAvailable = false
-            connectionsModule.mouseBatteryPercent = -1
-            connectionsModule.mouseBatteryState = "not available"
-            return
-        }
-
-        try {
-            var data = JSON.parse(txt)
-            if (data.name) {
-                connectionsModule.mouseBatteryLabel = data.name
-            } else {
-                connectionsModule.mouseBatteryLabel = "Keychron M6S"
-            }
-            if (data.battery !== undefined && data.battery !== null && data.battery >= 0) {
-                connectionsModule.mouseBatteryAvailable = true
-                connectionsModule.mouseBatteryPercent = data.battery
-
-                var timeAgo = ""
-                var updatedSec = data.updated
-                if (updatedSec && !isNaN(updatedSec)) {
-                    var diffMins = Math.floor((Date.now() - (updatedSec * 1000)) / 60000)
-                    if (diffMins <= 0) {
-                        timeAgo = "just now"
-                    } else {
-                        var days = Math.floor(diffMins / 1440)
-                        var hours = Math.floor((diffMins % 1440) / 60)
-                        var mins = diffMins % 60
-
-                        if (days > 0) timeAgo += days + "d "
-                        if (hours > 0) timeAgo += hours + "h "
-                        if (mins > 0 || (days === 0 && hours === 0)) timeAgo += mins + "m "
-                        timeAgo += "ago"
-                    }
-                } else {
-                    timeAgo = "recently"
-                }
-                connectionsModule.mouseBatteryState = timeAgo
-            } else {
-                connectionsModule.mouseBatteryAvailable = false
-                connectionsModule.mouseBatteryPercent = -1
-                connectionsModule.mouseBatteryState = "Disconnected"
-            }
-            connectionsModule.mouseStatus = data.status || (connectionsModule.mouseBatteryAvailable ? "connected" : "disconnected")
-            connectionsModule.mouseCharging = !!data.charging
-        } catch (e) {
-            connectionsModule.mouseBatteryAvailable = false
-            connectionsModule.mouseBatteryPercent = -1
-            connectionsModule.mouseBatteryState = "not available"
-            connectionsModule.mouseStatus = "disconnected"
-            connectionsModule.mouseCharging = false
-        }
-    }
-
-    Timer {
-        id: peripheralsTimer
-        interval: 10000
-        running: !SharedState.vramSavingMode
-        repeat: true
-        onTriggered: {
-            peripheralsFile.reload()
-            updatePeripherals()
-        }
-    }
-
-    Process {
-        id: phonePollProcess
-        command: ["sh", "-c", "phone_monitor poll || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor poll || ~/.local/bin/phone_monitor poll"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                connectionsModule.phonePollingActive = false;
-                connectionsModule.applyPhoneData(text);
-            }
-        }
-    }
-
-    Process {
-        id: phoneRingProc
-        command: ["sh", "-c", "phone_monitor ring || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor ring || ~/.local/bin/phone_monitor ring"]
-    }
-
-    Process {
-        id: phoneBrowseProc
-        command: ["sh", "-c", "phone_monitor browse || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor browse || ~/.local/bin/phone_monitor browse"]
-    }
-
-    Process {
-        id: phonePingProc
-        command: ["sh", "-c", "phone_monitor ping || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor ping || ~/.local/bin/phone_monitor ping"]
-    }
-
-    Process {
-        id: phoneAppProc
-        command: ["sh", "-c", "phone_monitor app || ~/.config/quickshell/scripts/peripherial_monitor/target/release/phone_monitor app || ~/.local/bin/phone_monitor app"]
-    }
-
-    Timer {
-        id: phonePollTimer
-        interval: 3000
-        running: !SharedState.vramSavingMode
-        repeat: true
-        onTriggered: {
-            if (!phonePollProcess.running) {
-                phonePollProcess.running = true;
-            }
-        }
-    }
-
-    Timer {
-        id: phoneFeedbackResetTimer
-        interval: 2500
-        repeat: false
-        onTriggered: connectionsModule.phoneActionStatus = ""
-    }
-
-    function triggerRing() {
-        phoneActionStatus = "Ringing phone...";
-        phoneFeedbackResetTimer.restart();
-        phoneRingProc.running = true;
-    }
-
-    function triggerBrowse() {
-        phoneActionStatus = "Opening files...";
-        phoneFeedbackResetTimer.restart();
-        phoneBrowseProc.running = true;
-    }
-
-    function triggerPing() {
-        phoneActionStatus = "Ping sent!";
-        phoneFeedbackResetTimer.restart();
-        phonePingProc.running = true;
-    }
-
-    function triggerPhonePoll() {
-        if (phonePollingActive || phonePollProcess.running) return;
-        phonePollingActive = true;
-        phonePollProcess.running = true;
-    }
-
-    function applyPhoneData(rawText) {
-        if (!rawText || rawText.trim() === "") return;
-        try {
-            var data = JSON.parse(rawText.trim());
-            connectionsModule.phoneConnected = !!data.connected;
-            connectionsModule.phoneDeviceId = data.deviceId || "";
-            connectionsModule.phoneName = data.name || "Phone";
-            connectionsModule.phoneIp = data.ip || "";
-
-            if (data.battery && data.battery.available) {
-                connectionsModule.phoneBatteryAvailable = true;
-                connectionsModule.phoneBatteryPercent = data.battery.level;
-                connectionsModule.phoneCharging = !!data.battery.charging;
-            } else {
-                connectionsModule.phoneBatteryAvailable = false;
-                connectionsModule.phoneBatteryPercent = -1;
-                connectionsModule.phoneCharging = false;
-            }
-
-            if (data.cellular) {
-                connectionsModule.phoneSignalStrength = (data.cellular.signal !== undefined) ? data.cellular.signal : -1;
-            } else {
-                connectionsModule.phoneSignalStrength = -1;
-            }
-        } catch (e) {
-            console.warn("Failed to parse phone json:", e);
-        }
-    }
-
-    Connections {
-        target: SharedState
-        function onVramSavingModeChanged() {
-            if (!SharedState.vramSavingMode) {
-                updateNetworkStatus();
-                peripheralsFile.reload();
-                updatePeripherals();
-                triggerPhonePoll();
-            }
-        }
-    }
-
-    Component.onCompleted: {
-        updateNetworkStatus();
-        updatePeripherals();
-        triggerPhonePoll();
-        if (btAdapter && btPowered) {
-            try { btAdapter.pairable = true; } catch (e) {}
-        }
-    }
+    function triggerMousePoll() { SystemServices.triggerMousePoll() }
+    function triggerRing()      { SystemServices.triggerRing() }
+    function triggerBrowse()    { SystemServices.triggerBrowse() }
+    function triggerPing()      { SystemServices.triggerPing() }
+    function triggerPhonePoll() { SystemServices.triggerPhonePoll() }
 }

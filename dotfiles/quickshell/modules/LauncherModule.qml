@@ -7,6 +7,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 
 import "../elements"
+import "../services"
 
 ModuleButton {
     id: launcherModule
@@ -96,6 +97,11 @@ ModuleButton {
     implicitHeight: launcherModule.expanded ? _expandedHeight : (Theme.moduleHeight - 4)
 
     Behavior on implicitHeight { NumberAnimation { duration: Theme.verticalDuration;   easing.type: Easing.OutCubic } }
+    onImplicitHeightChanged: {
+        if (!expanded && implicitHeight <= Theme.moduleHeight) {
+            filteredApps = []
+        }
+    }
 
     property real normalScale: 1.0
     property real hoverScale: 0.96
@@ -171,14 +177,17 @@ ModuleButton {
 
     function filterApps(query) {
         var q = query.toLowerCase()
-        var all = DesktopEntries.applications.values
+        var all = SystemServices.sortedDesktopEntries
+        if (!q) {
+            filteredApps = all.slice()
+            return
+        }
         var result = []
         for (var i = 0; i < all.length; i++) {
             var entry = all[i]
-            if (!q || entry.name.toLowerCase().indexOf(q) >= 0)
+            if (entry.name.toLowerCase().indexOf(q) >= 0)
                 result.push(entry)
         }
-        result.sort(function(a, b) { return a.name.localeCompare(b.name) })
         filteredApps = result
     }
 
@@ -627,9 +636,5 @@ ModuleButton {
                 }
             }
         }
-    }
-
-    Component.onCompleted: {
-        filterApps("")
     }
 }

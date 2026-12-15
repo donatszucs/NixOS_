@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Effects
 
 import "../elements"
+import "../services"
 
 ExpandableModule {
     id: root
@@ -73,8 +74,11 @@ ExpandableModule {
         }
     }
 
-    dropdownContent: [
-        ListButton {
+    dropdownComponent: Component {
+        ColumnLayout {
+            spacing: Theme.cardMargin
+
+            ListButton {
             id: updateBtn
                     Layout.fillWidth: true
                     implicitHeight: 38
@@ -99,7 +103,7 @@ ExpandableModule {
                         font.pixelSize: Theme.fontSize - 2
                         Behavior on opacity { NumberAnimation { duration: 150 } }
                     }
-                },
+                }
 
                 BaseCard {
                     id: hourlyCard
@@ -348,7 +352,7 @@ ExpandableModule {
                         }
                     }
                     }
-                },
+                }
 
                 BaseCard {
                     id: dailyCard
@@ -534,5 +538,6 @@ ExpandableModule {
                         }
                     }
                 }
-    ]
+        }
+    }
 }

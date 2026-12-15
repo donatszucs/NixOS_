@@ -3,37 +3,38 @@ import QtQuick.Layouts
 import Quickshell.Io
 
 import "../elements"
+import "../services"
 
 ExpandableModule {
     id: root
 
-    property string hours: ""
-    property string minutes: ""
-    property string seconds: ""
-    property string date: ""
+    readonly property string hours: SystemServices.hours
+    readonly property string minutes: SystemServices.minutes
+    readonly property string seconds: SystemServices.seconds
+    readonly property string date: SystemServices.date
+    readonly property string todayDate: SystemServices.todayDate
+    property string _lastTodayDate: SystemServices.todayDate
 
-    function updateTime() {
-        var now = new Date()
-        hours = Qt.formatDateTime(now, "HH")
-        minutes = Qt.formatDateTime(now, "mm")
-        seconds = Qt.formatDateTime(now, "ss")
-        date = Qt.formatDateTime(now, "MMM d")
+    property int viewYear: SystemServices.currentDate.getFullYear()
+    property int viewMonth: SystemServices.currentDate.getMonth() // 0-indexed (0 = Jan).
+    property string selectedDate: todayDate
+    property var calendarDays: []
 
-        var todayFormatted = formatDateStr(now.getFullYear(), now.getMonth() + 1, now.getDate())
-        if (root.todayDate !== todayFormatted) {
-            root.todayDate = todayFormatted
-            if (!root.selectedDate || root.selectedDate === "") {
-                root.selectedDate = todayFormatted
-            }
-            updateCalendarGrid()
+    onTodayDateChanged: {
+        if (!root.selectedDate || root.selectedDate === "" || root.selectedDate === root._lastTodayDate) {
+            root.selectedDate = root.todayDate
+        }
+        root._lastTodayDate = root.todayDate
+        if (root.expanded) {
+            root.updateCalendarGrid()
         }
     }
 
-    property int viewYear: new Date().getFullYear()
-    property int viewMonth: new Date().getMonth() // 0-indexed (0 = Jan).
-    property string todayDate: formatDateStr(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate())
-    property string selectedDate: todayDate
-    property var calendarDays: []
+    onExpandedChanged: {
+        if (expanded) {
+            root.updateCalendarGrid()
+        }
+    }
 
     readonly property var monthNames: [
         "January", "February", "March", "April", "May", "June",
@@ -279,8 +280,11 @@ ExpandableModule {
         }
     }
 
-    dropdownContent: [
-        BaseCard {
+    dropdownComponent: Component {
+        ColumnLayout {
+            spacing: Theme.cardMargin
+
+            BaseCard {
             id: calendarCard
             Layout.fillWidth: true
             implicitHeight: headerBar.height + calGridContent.implicitHeight + Theme.cardPadding * 2
@@ -514,7 +518,7 @@ ExpandableModule {
                     }
                 }
             }
-        },
+        }
 
         BaseCard {
             id: agendaCard
@@ -765,32 +769,11 @@ ExpandableModule {
                 }
             }
         }
-    ]
-
-    Timer {
-        interval: 1000
-        running: !SharedState.vramSavingMode
-        repeat: true
-        onTriggered: root.updateTime()
-    }
-
-    Connections {
-        target: SharedState
-        function onVramSavingModeChanged() {
-            if (!SharedState.vramSavingMode) {
-                root.updateTime()
-                root.updateCalendarGrid()
-            }
         }
     }
 
     Process {
         id: calendarProc
         command: ["zen", "--new-instance", "-P", "Calendar", "https://calendar.google.com"]
-    }
-
-    Component.onCompleted: {
-        updateTime()
-        updateCalendarGrid()
     }
 }

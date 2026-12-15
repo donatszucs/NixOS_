@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 
 import "../elements"
@@ -19,43 +20,38 @@ ExpandableModule {
     leftCornerStyle: "side"
     rightCornerStyle: "bottom"
 
-    dropdownContent: [
-        BaseCard {
-            id: sysCard
-                    Layout.fillWidth: true
-                    implicitHeight: headerBar.height + sysContentCol.implicitHeight + Theme.cardPadding * 2
-                    hasHeader: true
+    readonly property string formattedUserName: {
+        var u = Quickshell.env("USER") || "User"
+        return u.charAt(0).toUpperCase() + u.slice(1)
+    }
 
-                    headerContent: [
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 15
-                            anchors.rightMargin: 10
-                            spacing: 5
+    dropdownComponent: Component {
+        ColumnLayout {
+            spacing: Theme.cardMargin
 
-                            HoverMarqueeText {
-                                id: userNameText
-                                text: "User 󰚭"
-                                textMaxWidth: 100
-                                fontFamily: Theme.font
-                                pixelSize: Theme.fontSize + 8
-                                fontBold: true
-                                textColor: Theme.textPrimary
-                                Layout.alignment: Qt.AlignVCenter
+            BaseCard {
+                id: sysCard
+                Layout.fillWidth: true
+                implicitHeight: headerBar.height + sysContentCol.implicitHeight + Theme.cardPadding * 2
+                hasHeader: true
 
-                                Process {
-                                    command: ["whoami"]
-                                    running: true
-                                    stdout: StdioCollector {
-                                        onStreamFinished: {
-                                            var username = text.trim();
-                                            if (username.length > 0) {
-                                                userNameText.text = username.charAt(0).toUpperCase() + username.slice(1)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                headerContent: [
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 15
+                        anchors.rightMargin: 10
+                        spacing: 5
+
+                        HoverMarqueeText {
+                            id: userNameText
+                            text: systemModule.formattedUserName
+                            textMaxWidth: 100
+                            fontFamily: Theme.font
+                            pixelSize: Theme.fontSize + 8
+                            fontBold: true
+                            textColor: Theme.textPrimary
+                            Layout.alignment: Qt.AlignVCenter
+                        }
 
                             Item { Layout.fillWidth: true }
 
@@ -145,8 +141,9 @@ ExpandableModule {
                             }
                         }
                     }
-                }
-    ]
+            }
+        }
+    }
 
     Process {
         id: rebuildProc

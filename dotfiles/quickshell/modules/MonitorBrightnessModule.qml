@@ -2,6 +2,7 @@ import Quickshell.Io
 import QtQuick
 
 import "../elements"
+import "../services"
 
 PillBarButton {
     id: root

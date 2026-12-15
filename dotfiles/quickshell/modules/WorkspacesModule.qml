@@ -8,6 +8,7 @@ import Quickshell.Widgets
 import Quickshell.Io
 
 import "../elements"
+import "../services"
 
 ModuleButton {
     id: root
@@ -41,7 +42,7 @@ ModuleButton {
     anchors.topMargin: 4
     implicitHeight: Theme.moduleHeight - 4
 
-    property var activeSpecialWorkspaces: ({})
+    readonly property var activeSpecialWorkspaces: SystemServices.activeSpecialWorkspaces
 
     function getCurrentWorkspace() {
         var mons = Hyprland.monitors.values;
@@ -107,47 +108,6 @@ ModuleButton {
                 Hyprland.dispatch("hl.dsp.focus({ monitor = '" + root.screenName + "' })");
             }
             Hyprland.dispatch("hl.dsp.workspace.toggle_special('" + specName + "')");
-        }
-    }
-
-    Process {
-        id: monitorsInitProc
-        command: ["hyprctl", "monitors", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var out = JSON.parse(text.trim());
-                    var newState = {};
-                    for (var i = 0; i < out.length; i++) {
-                        if (out[i].specialWorkspace && out[i].specialWorkspace.name !== "") {
-                            newState[out[i].name] = out[i].specialWorkspace.name;
-                        }
-                    }
-                    root.activeSpecialWorkspaces = newState;
-                } catch(e) {}
-            }
-        }
-    }
-
-    Component.onCompleted: {
-        monitorsInitProc.running = true;
-    }
-
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (event.name === "activespecial") {
-                var parts = event.data.split(",");
-                var ws = parts[0];
-                var mon = parts.length > 1 ? parts[1] : "";
-                var newState = Object.assign({}, root.activeSpecialWorkspaces);
-                if (ws === "") {
-                    delete newState[mon];
-                } else {
-                    newState[mon] = ws.indexOf("special:") === 0 ? ws : "special:" + ws;
-                }
-                root.activeSpecialWorkspaces = newState;
-            }
         }
     }
 
@@ -418,66 +378,11 @@ ModuleButton {
                 return "";
             }
             
-            readonly property bool isSteam: appId.toLowerCase().indexOf("steam_app_") === 0
-            readonly property string steamId: isSteam ? appId.substring(10) : ""
-            property string steamImagePath: ""
-
-            readonly property string resolvedIcon: {
-                if (appId === "") return ""
-                else if (isSteam) 
-                {
-                    steamIconProc.exec([
-                        "bash", 
-                        Quickshell.env("HOME") + "/.config/quickshell/scripts/SteamIcon/SteamIconSearch.sh", 
-                        "/home/doni/.steam/root/appcache/librarycache/" + steamId
-                    ]);
-                    return steamImagePath !== "" ? steamImagePath : Quickshell.iconPath("steam");
-                }
-                
-                var entries = DesktopEntries.applications.values
-                var appLower = appId.toLowerCase();
-                if (appLower.indexOf("minecraft") >= 0) return Quickshell.iconPath("minecraft");
-
-                for (var i = 0; i < entries.length; i++) {
-                    var entryId = entries[i].id.toLowerCase();
-                    if (entryId === appLower || entryId === appLower + ".desktop" || entryId.indexOf(appLower) >= 0)
-                        return Quickshell.iconPath(entries[i].icon !== "" ? entries[i].icon : appId)
-                }
-                
-                for (var j = 0; j < entries.length; j++) {
-                    if (entries[j].name.toLowerCase() === appLower || entries[j].name.toLowerCase().indexOf(appLower) >= 0)
-                        return Quickshell.iconPath(entries[j].icon !== "" ? entries[j].icon : appId)
-                }
-                
-                if (modelData.title) {
-                    var titleLower = modelData.title.toLowerCase();
-                    
-                    if (titleLower.indexOf("teams") >= 0) return Quickshell.iconPath("teams-for-linux");
-                    if (titleLower.indexOf("minecraft") >= 0) return Quickshell.iconPath("minecraft");
-
-                    for (var k = 0; k < entries.length; k++) {
-                        var entryName = entries[k].name.toLowerCase();
-                        if (titleLower.indexOf(entryName) >= 0 || entryName.indexOf(titleLower) >= 0) {
-                            return Quickshell.iconPath(entries[k].icon !== "" ? entries[k].icon : appId);
-                        }
-                    }
-                }
-                return Quickshell.iconPath(appId)
-            }
+            readonly property string resolvedIcon: SystemServices.resolveWindowIcon(appId, modelData ? modelData.title : "")
 
             source: resolvedIcon
             visible: appId !== ""
             z: isDragging ? 999 : 0
-            
-            Process {
-                id: steamIconProc
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        var output = text.trim(); 
-                        windowIcon.steamImagePath = output;
-                    }
-                }
-            }
 
             MouseArea {
                 id: dragArea

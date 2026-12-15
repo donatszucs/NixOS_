@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import "../services"
 
 Item {
     id: root
@@ -15,8 +16,17 @@ Item {
     readonly property bool isHovered: hover.hovered || forceHovered || autoScroll
     readonly property bool hovered: isHovered
 
+    TextMetrics {
+        id: metrics
+        font: visibleText.font
+        text: root.text
+    }
+
+    readonly property real fullTextWidth: Math.ceil(Math.max(metrics.advanceWidth, metrics.boundingRect.width))
+    readonly property bool needsScroll: root.width > 0 && fullTextWidth > root.width
+
     implicitHeight: visibleText.implicitHeight
-    implicitWidth: Math.min(visibleText.implicitWidth + 10, root.textMaxWidth)
+    implicitWidth: Math.min(fullTextWidth + 10, root.textMaxWidth)
     Layout.preferredWidth: implicitWidth
     Layout.maximumWidth: root.textMaxWidth
     Layout.fillWidth: true
@@ -35,8 +45,8 @@ Item {
     }
 
     onTextChanged: {
-        resetAnim.stop();
-        visibleText.x = 0;
+        resetAnim.stop()
+        visibleText.x = 0
     }
 
     Text {
@@ -50,21 +60,21 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: root.horizontalAlignment
 
-        readonly property bool isScrolling: (root.isHovered && visibleText.implicitWidth > root.width) || resetAnim.running
-        width: isScrolling ? implicitWidth : root.width
+        readonly property bool isScrolling: (root.isHovered && root.needsScroll) || resetAnim.running
+        width: isScrolling ? root.fullTextWidth : root.width
         elide: isScrolling ? Text.ElideNone : Text.ElideRight
     }
-    
+
     SequentialAnimation {
         id: marqueeAnim
-        running: root.isHovered && visibleText.implicitWidth > root.width && !SharedState.vramSavingMode
+        running: root.isHovered && root.needsScroll && !SharedState.vramSavingMode
         loops: Animation.Infinite
 
         onRunningChanged: {
             if (running) {
-                resetAnim.stop();
+                resetAnim.stop()
             } else if (visibleText.x !== 0) {
-                resetAnim.restart();
+                resetAnim.restart()
             }
         }
 
@@ -73,8 +83,8 @@ Item {
             target: visibleText
             property: "x"
             from: 0
-            to: -(visibleText.implicitWidth - root.width)
-            duration: Math.max(1200, (visibleText.implicitWidth - root.width) * 30)
+            to: -Math.max(0, root.fullTextWidth - root.width)
+            duration: Math.max(1200, Math.max(0, root.fullTextWidth - root.width) * 30)
             easing.type: Easing.Linear
         }
         PauseAnimation { duration: 500 }

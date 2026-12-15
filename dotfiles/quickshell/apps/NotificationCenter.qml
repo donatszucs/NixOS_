@@ -7,6 +7,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications as Notif
 
 import "../elements"
+import "../services"
 
 Item {
     id: notifCenter

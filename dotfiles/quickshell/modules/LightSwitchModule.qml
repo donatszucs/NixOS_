@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 
 import "../elements"
+import "../services"
 
 ExpandableModule {
     id: root
@@ -36,8 +37,11 @@ ExpandableModule {
         wheel.accepted = true
     }
 
-    dropdownContent: [
-        BaseCard {
+    dropdownComponent: Component {
+        ColumnLayout {
+            spacing: Theme.cardMargin
+
+            BaseCard {
             id: brightnessCard
             Layout.fillWidth: true
             implicitHeight: headerBar.height + brightContent.implicitHeight + Theme.cardPadding * 2
@@ -88,7 +92,7 @@ ExpandableModule {
                     Layout.alignment: Qt.AlignVCenter
                 }
             }
-        },
+        }
 
         BaseCard {
             id: colorCard
@@ -199,7 +203,8 @@ ExpandableModule {
                 }
             }
         }
-    ]
+        }
+    }
 
     Timer {
         id: colorDebounceTimer

@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.SystemTray
 
 import "../elements"
+import "../services"
 
 ExpandableModule {
     id: root

@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 
-import "./elements"
+import "./services"
 
 Scope {
     IpcHandler {

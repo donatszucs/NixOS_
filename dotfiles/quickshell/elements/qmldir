@@ -14,6 +14,5 @@ PillBarButton 1.0 PillBarButton.qml
 StyledSlider 1.0 StyledSlider.qml
 WindowContextMenu 1.0 WindowContextMenu.qml
 singleton Theme 1.0 Theme.qml
-singleton SharedState 1.0 SharedState.qml
 
 
