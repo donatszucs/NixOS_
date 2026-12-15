@@ -23,9 +23,9 @@ ModuleButton {
     property real shadowBlur: 1.0
     property real shadowVerticalOffset: 3
     property real shadowHorizontalOffset: 0
-    property real contactShadowOpacity: 0.5
+    property real contactShadowOpacity: 0.8
     property real contactShadowBlur: 4
-    property real contactShadowSpread: 0.5
+    property real contactShadowSpread: 1.0
     property real contactShadowVerticalOffset: 1
     property real contactShadowHorizontalOffset: 0
 

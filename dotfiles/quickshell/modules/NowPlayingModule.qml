@@ -479,7 +479,7 @@ ExpandableModule {
         progress: nowPlayingModule.trackLength > 0
             ? Math.max(0.0, Math.min(1.0, nowPlayingModule.currentPosition / nowPlayingModule.trackLength))
             : 0.0
-        animateProgress: false
+        animateProgress: true
         animationDuration: 350
         animationEasing: Easing.Linear
         accentColor: Theme.palettePaper
@@ -602,7 +602,7 @@ ExpandableModule {
                             variant: "dark"
                             cursorShape: nowPlayingModule.canPrev ? Qt.PointingHandCursor : Qt.ArrowCursor
                             textFont: 17
-                            Layout.preferredWidth: 28
+                            Layout.preferredWidth: 30
                             Layout.preferredHeight: 26
                             Layout.alignment: Qt.AlignVCenter
                             bottomLeftRadius: Theme.cardButtonRadius
@@ -622,7 +622,7 @@ ExpandableModule {
                             variant: "dark"
                             cursorShape: nowPlayingModule.canNext ? Qt.PointingHandCursor : Qt.ArrowCursor
                             textFont: 17
-                            Layout.preferredWidth: 28
+                            Layout.preferredWidth: 30
                             Layout.preferredHeight: 26
                             Layout.alignment: Qt.AlignVCenter
                             Layout.leftMargin: -6
@@ -848,12 +848,12 @@ ExpandableModule {
                     RowLayout {
                         id: middleControls
                         anchors.top: parent.top
-                        anchors.topMargin: 8
+                        anchors.topMargin: 6
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.leftMargin: 8
                         anchors.rightMargin: 14
-                        height: 56
+                        height: 45
                         spacing: 10
 
                         ModuleButton {
@@ -876,12 +876,12 @@ ExpandableModule {
                                 return Qt.rgba(c.r, c.g, c.b, 0.98)
                             }
                             cursorShape: Qt.PointingHandCursor
-                            textFont: 35
-                            Layout.preferredWidth: 56
-                            Layout.preferredHeight: 56
-                            Layout.alignment: Qt.AlignVCenter
+                            textFont: 25
+                            Layout.preferredWidth: 60
+                            Layout.preferredHeight: 45
+                            Layout.alignment: Qt.AlignTop
                             Layout.fillWidth: false
-                            radius: 28
+                            radius: carouselPanel.radius - 6
                             clip: true
 
                             label: nowPlayingModule.playPauseIcon
@@ -897,6 +897,52 @@ ExpandableModule {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
                             spacing: 2
+
+                            Row {
+                                Layout.alignment: Qt.AlignLeft
+                                id: indicatorsRow
+                                spacing: 4
+
+                                Repeater {
+                                    model: nowPlayingModule.playersList
+
+                                    Rectangle {
+                                        id: dotDelegate
+                                        required property var modelData
+                                        required property int index
+
+                                        readonly property bool isActive: index === playerCarousel.currentIndex
+
+                                        width: isActive ? 25 : 10
+                                        height: 5
+                                        radius: 2.5
+                                        color: dotDelegate.isActive ? Theme.palette("light").base : Theme.textPrimary
+                                        opacity: dotDelegate.isActive ? 1.0 : (dotMouseArea.containsMouse ? 0.75 : 0.38)
+
+                                        Behavior on width {
+                                            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                                        }
+                                        Behavior on opacity {
+                                            NumberAnimation { duration: 150 }
+                                        }
+                                        Behavior on color {
+                                            ColorAnimation { duration: 150 }
+                                        }
+
+                                        MouseArea {
+                                            id: dotMouseArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (playerCarousel.currentIndex !== dotDelegate.index) {
+                                                    playerCarousel.currentIndex = dotDelegate.index
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
 
                             Item {
                                 id: seekTrack
@@ -1051,78 +1097,6 @@ ExpandableModule {
                                     font.pixelSize: (nowPlayingModule.trackLength >= 31536000 || nowPlayingModule.currentPosition >= 31536000) ? 10 : 12
                                     color: Theme.textPrimary
                                     opacity: 0.86
-                                }
-                            }
-                        }
-                    }
-
-                    Item {
-                        id: carouselIndicators
-                        anchors.top: middleControls.bottom
-                        anchors.topMargin: 6
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: indicatorsRow.width
-                        height: 12
-                        visible: opacity > 0
-                        opacity: (nowPlayingModule.playerCount > 1) ? 1.0 : 0.0
-
-                        Behavior on opacity {
-                            NumberAnimation { duration: 150 }
-                        }
-
-                        Row {
-                            id: indicatorsRow
-                            anchors.centerIn: parent
-                            spacing: 4
-
-                            Repeater {
-                                model: nowPlayingModule.playersList
-
-                                Item {
-                                    id: dotDelegate
-                                    required property var modelData
-                                    required property int index
-
-                                    readonly property bool isActive: index === playerCarousel.currentIndex
-
-                                    width: isActive ? 18 : 9
-                                    height: 12
-
-                                    Behavior on width {
-                                        NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-                                    }
-
-                                    Rectangle {
-                                        id: dotVisual
-                                        anchors.centerIn: parent
-                                        width: dotDelegate.isActive ? 14 : 5
-                                        height: 5
-                                        radius: 2.5
-                                        color: dotDelegate.isActive ? Theme.palette("light").base : Theme.textPrimary
-                                        opacity: dotDelegate.isActive ? 1.0 : (dotMouseArea.containsMouse ? 0.75 : 0.38)
-
-                                        Behavior on width {
-                                            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-                                        }
-                                        Behavior on opacity {
-                                            NumberAnimation { duration: 150 }
-                                        }
-                                        Behavior on color {
-                                            ColorAnimation { duration: 150 }
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        id: dotMouseArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (playerCarousel.currentIndex !== dotDelegate.index) {
-                                                playerCarousel.currentIndex = dotDelegate.index
-                                            }
-                                        }
-                                    }
                                 }
                             }
                         }

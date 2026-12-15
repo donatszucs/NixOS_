@@ -26,10 +26,10 @@ QtObject {
     }
 
     readonly property QtObject neutral: QtObject {
-        readonly property color base:   Qt.rgba(1, 1, 1, 0.22)
+        readonly property color base:   Qt.rgba(1, 1, 1, 0.30)
         readonly property color text:   theme.palettePaper
-        readonly property color border: Qt.rgba(1, 1, 1, 0.24)
-        readonly property color pill:   Qt.rgba(0.5, 0.5, 0.5, 0.75)
+        readonly property color border: Qt.rgba(1, 1, 1, 0.20)
+        readonly property color pill:   base
     }
 
     readonly property QtObject light: QtObject {
