@@ -150,9 +150,15 @@ hl.gesture({
 -- LAYER RULES
 -- ==========================================
 hl.layer_rule({
-    match = { namespace = "quickshell" },
+    match = { namespace = "^quickshell$" },
     blur = true,
-    ignore_alpha = 0.7
+    ignore_alpha = 0.7,
+    no_anim = true
+})
+
+hl.layer_rule({
+    match = { namespace = "^qs-corner$" },
+    no_anim = true
 })
 -- ==========================================
 -- WINDOW RULES

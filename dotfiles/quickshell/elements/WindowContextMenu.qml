@@ -36,6 +36,12 @@ Item {
         }
     }
 
+    onHeightChanged: {
+        if (root.isOpen) {
+            root.updatePosition();
+        }
+    }
+
     readonly property string cleanAddress: {
         var a = String(targetAddress).trim();
         return a.indexOf("0x") === 0 ? a.substring(2) : a;
@@ -174,9 +180,12 @@ Item {
         var cardW = card.width > 0 ? card.width : 230;
         var cardH = card.height > 0 ? card.height : (root.isPreview ? 70 : 260);
         var margin = 12;
+        var win = root.Window.window;
+        var maxW = (win && win.screen && win.screen.width > 0) ? win.screen.width : root.width;
+        var maxH = (win && win.screen && win.screen.height > 0) ? win.screen.height : root.height;
 
-        card.x = Math.round(Math.max(margin, Math.min(targetOriginX - (cardW / 2), root.width - cardW - margin)));
-        card.y = Math.round(Math.max(margin, Math.min(targetOriginY + 4, root.height - cardH - margin)));
+        card.x = Math.round(Math.max(margin, Math.min(targetOriginX - (cardW / 2), maxW - cardW - margin)));
+        card.y = Math.round(Math.max(margin, Math.min(targetOriginY + 4, maxH - cardH - margin)));
     }
 
     // Capture outside clicks only in full right-click mode.

@@ -153,6 +153,7 @@ Rectangle {
             topLeftRadius: Theme.expandedModuleRadius - Theme.pillExpandedMargin
             topRightRadius: Theme.expandedModuleRadius - Theme.pillExpandedMargin
             clip: true
+            visible: rbwPanel.expanded || rbwPanel.implicitHeight > 0.5
 
             BaseCard {
                 id: mainCard

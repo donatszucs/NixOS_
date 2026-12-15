@@ -51,9 +51,6 @@ Item {
     width: _row.width + _padLeft + _padRight
     height: _row.height + _padBottom
 
-    layer.enabled: shadowEffect !== null
-    layer.effect: shadowEffect
-
     readonly property var _expandableChildren: {
         var out = [], ch = _row.children
         for (var i = 0; i < ch.length; ++i) {
@@ -81,13 +78,14 @@ Item {
 
     Component.onCompleted: _syncChildren()
 
-    // Flatten opaque shapes before applying Theme.moduleOpacity.
+    // Flatten opaque shapes and cast section shadow without layering foreground content.
     Item {
         anchors.fill: parent
         z: 0
         opacity: Theme.moduleOpacity
         layer.enabled: true
         layer.smooth: true
+        layer.effect: root.shadowEffect
 
         Repeater {
             model: root._rectChildren

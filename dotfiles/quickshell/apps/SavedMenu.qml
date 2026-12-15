@@ -261,6 +261,7 @@ Rectangle {
             bottomRightRadius: 0
             border.width: 0
             clip: true
+            visible: savedPanel.expanded || savedPanel.implicitHeight > 0.5
 
             Behavior on implicitWidth {
                 NumberAnimation { duration: Theme.horizontalDuration; easing.type: Easing.OutCubic }

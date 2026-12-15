@@ -314,6 +314,7 @@ Rectangle {
             bottomLeftRadius: 0
 
             clip: true
+            visible: clipboardPanel.expanded || clipboardPanel.implicitWidth > 0.5
 
             BaseCard {
                 id: mainCard
