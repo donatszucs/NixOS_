@@ -14,11 +14,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    playit-nixos-module = {
-      url = "github:pedorich-n/playit-nixos-module";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     quickflux = {
       url = "path:../dotfiles/quickshell";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -46,7 +41,6 @@
           inherit inputs;
         };
         modules = [
-          inputs.playit-nixos-module.nixosModules.default
           inputs.quickflux.nixosModules.default
           ./configuration.nix
         ];

@@ -130,7 +130,6 @@
     qbittorrent
     google-chrome
     inputs.zen-browser.packages."${pkgs.stdenv.hostPlatform.system}".default
-    inputs.playit-nixos-module.packages."${pkgs.stdenv.hostPlatform.system}".playit
     spotify
     pkgs.vesktop
     discord
