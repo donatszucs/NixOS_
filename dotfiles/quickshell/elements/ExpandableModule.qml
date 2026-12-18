@@ -18,10 +18,14 @@ ModuleButton {
     property string rightCornerStyle: "side"
     property int inverseCornerSize: Theme.moduleEdgeRadius
     property int topCornerRadius: inverseCornerSize
+    property bool lockInverseRadiusWhenOpen: false
+    property real _lockedExpandedHeight: -1
+    readonly property real _radiusExpandedHeight:
+        (lockInverseRadiusWhenOpen && _lockedExpandedHeight >= 0) ? _lockedExpandedHeight : expandedHeight
     readonly property bool hasProtrudingCorners: leftCornerStyle === "bottom" || rightCornerStyle === "bottom"
                                               || leftCornerStyle === "top"    || rightCornerStyle === "top"
 
-    readonly property real expandedSideRadiusH: Theme.inverseRadiusBase(Math.max(0, expandedHeight - Theme.moduleHeight), inverseCornerSize)
+    readonly property real expandedSideRadiusH: Theme.inverseRadiusBase(Math.max(0, _radiusExpandedHeight - Theme.moduleHeight), inverseCornerSize)
     property real screenEdgeGap: Theme.moduleEdgeRadius + _flowingBg.desiredSideRadiusX
     readonly property real leftEdgeGap:  leftCornerStyle === "bottom"  ? 0 : screenEdgeGap
     readonly property real rightEdgeGap: rightCornerStyle === "bottom" ? 0 : screenEdgeGap
@@ -60,6 +64,7 @@ ModuleButton {
         ? (_dropdownColumn.implicitHeight + Theme.moduleHeight + titleBarHeight + Theme.dropdownMargin)
         : (Theme.moduleHeight * 2)
     property real _stage2Height: bodyExpanded ? Math.max(Theme.moduleHeight, expandedHeight - Theme.moduleHeight) : Theme.moduleHeight
+    property real _radiusStage2Height: bodyExpanded ? Math.max(Theme.moduleHeight, _radiusExpandedHeight - Theme.moduleHeight) : Theme.moduleHeight
     implicitHeight: _headerPill.y + _stage2Height
 
     property bool shrinkEnabled: true
@@ -105,12 +110,16 @@ ModuleButton {
 
         readonly property real dh: isExpanded ? overlayHeight : 0
         readonly property real totalY: Theme.moduleHeight + dh
+        readonly property real radiusDh: isExpanded
+            ? (root.lockInverseRadiusWhenOpen ? Math.max(0, _headerPill.y + root._radiusStage2Height - Theme.moduleHeight) : dh)
+            : 0
+        readonly property real radiusTotalY: Theme.moduleHeight + radiusDh
         readonly property real ox: (isExpanded && dh > 0.1) ? (root.leftCornerStyle === "side" ? Math.min(0, _overlay.x) : _overlay.x) : 0
         readonly property real rWallX: (isExpanded && dh > 0.1) ? (_overlay.x + _overlay.width) : root.width
 
         // Ramp horizontal arm smoothly from 0 to R when dh < 2R.
         readonly property real desiredSideRadiusX: (isExpanded && dh > 0.1)
-            ? Math.min(Theme.inverseRadiusBase(dh, root.inverseCornerSize), dh / 2)
+            ? Math.min(Theme.inverseRadiusBase(radiusDh, root.inverseCornerSize), dh / 2)
             : 0
 
         readonly property real leftSideRadiusX: {
@@ -131,8 +140,8 @@ ModuleButton {
             return r
         }
 
-        readonly property real leftTopRadiusX: hasLeftTopCorner ? Theme.inverseRadiusBase(totalY, root.topCornerRadius) : 0
-        readonly property real rightTopRadiusX: hasRightTopCorner ? Theme.inverseRadiusBase(totalY, root.topCornerRadius) : 0
+        readonly property real leftTopRadiusX: hasLeftTopCorner ? Theme.inverseRadiusBase(radiusTotalY, root.topCornerRadius) : 0
+        readonly property real rightTopRadiusX: hasRightTopCorner ? Theme.inverseRadiusBase(radiusTotalY, root.topCornerRadius) : 0
 
         // Keep bottom bezel corners at R x R while collapsed so they do not overlap neighbors.
         readonly property real _bottomCornerBlend: isExpanded ? root.contentOpacity : 0
@@ -171,6 +180,8 @@ ModuleButton {
             var hh = Theme.moduleHeight
             var dh = _flowingBg.dh
             var totalY = _flowingBg.totalY
+            var radiusDh = _flowingBg.radiusDh
+            var radiusTotalY = _flowingBg.radiusTotalY
             var ox = _flowingBg.ox
             var rWallX = _flowingBg.rWallX
 
@@ -225,10 +236,10 @@ ModuleButton {
                 }
             }
 
-            var lt = sideCorner(hasLeftTopCorner,   leftTopRadiusX,   totalY, totalY - botL, root.topCornerRadius)
-            var rt = sideCorner(hasRightTopCorner,  rightTopRadiusX,  totalY, totalY - botR, root.topCornerRadius)
-            var ls = sideCorner(hasLeftSideCorner,  leftSideRadiusX,  dh,     dh - botL,     R)
-            var rs = sideCorner(hasRightSideCorner, rightSideRadiusX, dh,     dh - botR,     R)
+            var lt = sideCorner(hasLeftTopCorner,   leftTopRadiusX,   radiusTotalY, totalY - botL, root.topCornerRadius)
+            var rt = sideCorner(hasRightTopCorner,  rightTopRadiusX,  radiusTotalY, totalY - botR, root.topCornerRadius)
+            var ls = sideCorner(hasLeftSideCorner,  leftSideRadiusX,  radiusDh,     dh - botL,     R)
+            var rs = sideCorner(hasRightSideCorner, rightSideRadiusX, radiusDh,     dh - botR,     R)
             var lb = bottomCorner(hasLeftBottomCorner,  leftBottomRadiusY,  rWallX,  Math.max(0, rWallX - botR),    R)
             var rb = bottomCorner(hasRightBottomCorner, rightBottomRadiusY, hw - ox, Math.max(0, hw - (ox + botL)), R)
 
@@ -355,6 +366,22 @@ ModuleButton {
         root.expanded = false
     }
 
+    onLockInverseRadiusWhenOpenChanged: {
+        _lockedExpandedHeight = (lockInverseRadiusWhenOpen && bodyExpanded) ? expandedHeight : -1
+    }
+
+    onBodyExpandedChanged: {
+        if (bodyExpanded && lockInverseRadiusWhenOpen && _lockedExpandedHeight < 0) {
+            _lockedExpandedHeight = expandedHeight
+        }
+    }
+
+    onContentVisibleChanged: {
+        if (!contentVisible) {
+            _lockedExpandedHeight = -1
+        }
+    }
+
     function _setPillDropped(dropped) {
         if (root.pillDropped === dropped) return
         _headerPillYAnim.duration = dropped ? Math.round(Theme.verticalDuration * 0.6) : Theme.verticalDuration
@@ -421,6 +448,15 @@ ModuleButton {
         }
     }
 
+    Behavior on _radiusStage2Height {
+        enabled: root.lockInverseRadiusWhenOpen
+        NumberAnimation {
+            id: _radiusHeightAnim
+            duration: Theme.verticalDuration
+            easing.type: root.bodyExpanded ? root.expandEasingType : root.collapseEasingType
+        }
+    }
+
     Behavior on implicitWidth {
         NumberAnimation {
             id: _widthAnim
@@ -440,7 +476,8 @@ ModuleButton {
     }
 
     readonly property bool contentVisible: expanded || pillDropped || bodyExpanded
-                                        || _heightAnim.running || _overlayWidthAnim.running
+                                        || _heightAnim.running || _radiusHeightAnim.running
+                                        || _overlayWidthAnim.running
                                         || _opacityAnim.running || _headerPillYAnim.running
                                         || contentOpacity > 0.01 || _headerPill.y > 0.5
 

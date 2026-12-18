@@ -113,6 +113,7 @@ ExpandableModule {
 
     leftCornerStyle: "side"
     rightCornerStyle: "top"
+    lockInverseRadiusWhenOpen: true
 
     onPillRightClicked: {
         nowPlayingModule.doTogglePlay()

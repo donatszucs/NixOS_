@@ -123,6 +123,7 @@ ExpandableModule {
     dropdownAlignment: "center"
     leftCornerStyle: "side"
     rightCornerStyle: "side"
+    lockInverseRadiusWhenOpen: true
 
     wheelScrollEnabled: true
     onWheelStep: (direction) => {
