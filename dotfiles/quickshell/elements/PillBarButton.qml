@@ -30,9 +30,9 @@ ModuleButton {
     property var pillBorderColor: null
     property int pillBorderWidth: 0
 
-    property real gradientOpacityTop: root.expanded ? 0.68 : 0.78
+    property real gradientOpacityTop: root.expanded ? 0.58 : 0.68
     property real gradientOpacityMid: root.expanded ? 0.28 : 0.58
-    property real gradientOpacityBottom: root.expanded ? 0.38 : 0.88
+    property real gradientOpacityBottom: root.expanded ? 0.38 : 0.78
 
     // Keep targets un-animated so Behaviors do not cascade.
     readonly property color _targetFillColor: pillFillColor !== null ? pillFillColor : pillPal.pill
