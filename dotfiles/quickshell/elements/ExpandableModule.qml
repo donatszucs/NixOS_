@@ -122,8 +122,40 @@ ModuleButton {
         readonly property real _distToRightEdge: (isExpanded && _winWidth > 0) ? Math.max(0, _winWidth - (root._globalX + rWallX)) : 9999
         readonly property bool _dynamicLeftBottom:  !hasLeftBottomCorner  && root.dropdownAlignment === "screenLeft"  && isExpanded && dh > 0.1
         readonly property bool _dynamicRightBottom: !hasRightBottomCorner && root.dropdownAlignment === "screenRight" && isExpanded && dh > 0.1
-        readonly property real _dynamicLeftBottomBlend:  _dynamicLeftBottom  ? Math.max(0, Math.min(1, 1 - _distToLeftEdge / 6))  * root.contentOpacity : 0
-        readonly property real _dynamicRightBottomBlend: _dynamicRightBottom ? Math.max(0, Math.min(1, 1 - _distToRightEdge / 6)) * root.contentOpacity : 0
+        readonly property bool dynamicLeftBottomActive:  _dynamicLeftBottom  && root.bodyExpanded && _distToLeftEdge  <= 0.5
+        readonly property bool dynamicRightBottomActive: _dynamicRightBottom && root.bodyExpanded && _distToRightEdge <= 0.5
+        property real _dynamicLeftBottomBlend: 0.0
+        property real _dynamicRightBottomBlend: 0.0
+
+        NumberAnimation {
+            id: _leftBottomBlendAnim
+            target: _flowingBg
+            property: "_dynamicLeftBottomBlend"
+            to: 1.0
+            duration: Theme.verticalDuration
+            easing.type: Easing.OutCubic
+        }
+
+        NumberAnimation {
+            id: _rightBottomBlendAnim
+            target: _flowingBg
+            property: "_dynamicRightBottomBlend"
+            to: 1.0
+            duration: Theme.verticalDuration
+            easing.type: Easing.OutCubic
+        }
+
+        onDynamicLeftBottomActiveChanged: {
+            _leftBottomBlendAnim.stop()
+            if (dynamicLeftBottomActive) _leftBottomBlendAnim.start()
+            else _dynamicLeftBottomBlend = 0.0
+        }
+
+        onDynamicRightBottomActiveChanged: {
+            _rightBottomBlendAnim.stop()
+            if (dynamicRightBottomActive) _rightBottomBlendAnim.start()
+            else _dynamicRightBottomBlend = 0.0
+        }
 
         // Ramp horizontal arm smoothly from 0 to R when dh < 2R.
         readonly property real desiredSideRadiusX: (isExpanded && dh > 0.1)
@@ -207,8 +239,8 @@ ModuleButton {
 
             var botL = calcBot(cBotL, eBotL)
             var botR = calcBot(cBotR, eBotR)
-            if (_dynamicLeftBottom)  botL *= Math.max(0, Math.min(1, (_distToLeftEdge - 6) / 22))
-            if (_dynamicRightBottom) botR *= Math.max(0, Math.min(1, (_distToRightEdge - 6) / 22))
+            if (_dynamicLeftBottom)  botL *= Math.max(0, Math.min(1, _distToLeftEdge / 22))
+            if (_dynamicRightBottom) botR *= Math.max(0, Math.min(1, _distToRightEdge / 22))
 
             var minSideV = Math.min(R, dh / 2)
             if (hasLeftSideCorner)  botL = Math.min(botL, Math.max(0, dh - minSideV))
