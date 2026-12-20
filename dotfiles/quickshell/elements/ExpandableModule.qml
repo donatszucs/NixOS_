@@ -27,8 +27,8 @@ ModuleButton {
 
     readonly property real expandedSideRadiusH: Theme.inverseRadiusBase(Math.max(0, _radiusExpandedHeight - Theme.moduleHeight), inverseCornerSize)
     property real screenEdgeGap: Theme.moduleEdgeRadius + _flowingBg.desiredSideRadiusX
-    readonly property real leftEdgeGap:  leftCornerStyle === "bottom"  ? 0 : screenEdgeGap
-    readonly property real rightEdgeGap: rightCornerStyle === "bottom" ? 0 : screenEdgeGap
+    readonly property real leftEdgeGap:  (leftCornerStyle === "bottom"  || dropdownAlignment === "screenLeft")  ? 0 : screenEdgeGap
+    readonly property real rightEdgeGap: (rightCornerStyle === "bottom" || dropdownAlignment === "screenRight") ? 0 : screenEdgeGap
 
     readonly property real _globalX: {
         if (!root.contentVisible) return 0
@@ -115,7 +115,15 @@ ModuleButton {
             : 0
         readonly property real radiusTotalY: Theme.moduleHeight + radiusDh
         readonly property real ox: (isExpanded && dh > 0.1) ? (root.leftCornerStyle === "side" ? Math.min(0, _overlay.x) : _overlay.x) : 0
-        readonly property real rWallX: (isExpanded && dh > 0.1) ? (_overlay.x + _overlay.width) : root.width
+        readonly property real rWallX: (isExpanded && dh > 0.1) ? (root.rightCornerStyle === "side" ? Math.max(root.width, _overlay.x + _overlay.width) : (_overlay.x + _overlay.width)) : root.width
+
+        readonly property real _winWidth: (root.Window.window && root.Window.window.width > 0) ? root.Window.window.width : 0
+        readonly property real _distToLeftEdge:  (isExpanded && _winWidth > 0) ? Math.max(0, root._globalX + ox) : 9999
+        readonly property real _distToRightEdge: (isExpanded && _winWidth > 0) ? Math.max(0, _winWidth - (root._globalX + rWallX)) : 9999
+        readonly property bool _dynamicLeftBottom:  !hasLeftBottomCorner  && root.dropdownAlignment === "screenLeft"  && isExpanded && dh > 0.1
+        readonly property bool _dynamicRightBottom: !hasRightBottomCorner && root.dropdownAlignment === "screenRight" && isExpanded && dh > 0.1
+        readonly property real _dynamicLeftBottomBlend:  _dynamicLeftBottom  ? Math.max(0, Math.min(1, 1 - _distToLeftEdge / 6))  * root.contentOpacity : 0
+        readonly property real _dynamicRightBottomBlend: _dynamicRightBottom ? Math.max(0, Math.min(1, 1 - _distToRightEdge / 6)) * root.contentOpacity : 0
 
         // Ramp horizontal arm smoothly from 0 to R when dh < 2R.
         readonly property real desiredSideRadiusX: (isExpanded && dh > 0.1)
@@ -146,11 +154,11 @@ ModuleButton {
         // Keep bottom bezel corners at R x R while collapsed so they do not overlap neighbors.
         readonly property real _bottomCornerBlend: isExpanded ? root.contentOpacity : 0
         readonly property real leftBottomRadiusY: hasLeftBottomCorner
-            ? (root.inverseCornerSize + (Theme.inverseRadiusBase(rWallX, root.inverseCornerSize) - root.inverseCornerSize) * _bottomCornerBlend)
-            : 0
+            ? (root.inverseCornerSize + (Theme.inverseRadiusBase(rWallX - ox, root.inverseCornerSize) - root.inverseCornerSize) * _bottomCornerBlend)
+            : (_dynamicLeftBottom ? Theme.inverseRadiusBase(rWallX - ox, root.inverseCornerSize) * _dynamicLeftBottomBlend : 0)
         readonly property real rightBottomRadiusY: hasRightBottomCorner
-            ? (root.inverseCornerSize + (Theme.inverseRadiusBase(root.width - ox, root.inverseCornerSize) - root.inverseCornerSize) * _bottomCornerBlend)
-            : 0
+            ? (root.inverseCornerSize + (Theme.inverseRadiusBase(rWallX - ox, root.inverseCornerSize) - root.inverseCornerSize) * _bottomCornerBlend)
+            : (_dynamicRightBottom ? Theme.inverseRadiusBase(rWallX - ox, root.inverseCornerSize) * _dynamicRightBottomBlend : 0)
 
         readonly property real minX: Math.min(
             0,
@@ -164,10 +172,7 @@ ModuleButton {
             hasRightTopCorner ? (root.width + rightTopRadiusX) : root.width,
             hasRightSideCorner ? (rWallX + rightSideRadiusX) : root.width
         )
-        readonly property real maxY: totalY + Math.max(
-            hasLeftBottomCorner ? leftBottomRadiusY : 0,
-            hasRightBottomCorner ? rightBottomRadiusY : 0
-        )
+        readonly property real maxY: totalY + Math.max(leftBottomRadiusY, rightBottomRadiusY)
 
         x: minX
         y: 0
@@ -202,6 +207,8 @@ ModuleButton {
 
             var botL = calcBot(cBotL, eBotL)
             var botR = calcBot(cBotR, eBotR)
+            if (_dynamicLeftBottom)  botL *= Math.max(0, Math.min(1, (_distToLeftEdge - 6) / 22))
+            if (_dynamicRightBottom) botR *= Math.max(0, Math.min(1, (_distToRightEdge - 6) / 22))
 
             var minSideV = Math.min(R, dh / 2)
             if (hasLeftSideCorner)  botL = Math.min(botL, Math.max(0, dh - minSideV))
@@ -223,15 +230,18 @@ ModuleButton {
                 }
             }
 
-            function bottomCorner(active, baseArm, sideLen, avail, minR) {
+            function bottomCorner(active, baseArm, sideLen, avail, minR, dynamicBlend) {
                 if (!active) return null
                 var target = Theme.inverseRadiusSide(sideLen, avail, minR)
-                var longArm = Math.min(avail, minR + (target - minR) * _bottomCornerBlend)
+                var longArm = dynamicBlend !== undefined
+                    ? Math.min(avail, target * dynamicBlend)
+                    : Math.min(avail, minR + (target - minR) * _bottomCornerBlend)
+                var effMinR = dynamicBlend !== undefined ? Math.min(minR, longArm) : minR
                 if (baseArm <= 0.1 || longArm <= 0.1) return null
                 return {
                     b: baseArm,
                     s: longArm,
-                    cS: Theme.inverseRadiusSmoothTolerance(longArm, minR),
+                    cS: Theme.inverseRadiusSmoothTolerance(longArm, effMinR),
                     cB: Theme.inverseRadiusBaseTolerance(baseArm, longArm)
                 }
             }
@@ -240,8 +250,12 @@ ModuleButton {
             var rt = sideCorner(hasRightTopCorner,  rightTopRadiusX,  radiusTotalY, totalY - botR, root.topCornerRadius)
             var ls = sideCorner(hasLeftSideCorner,  leftSideRadiusX,  radiusDh,     dh - botL,     R)
             var rs = sideCorner(hasRightSideCorner, rightSideRadiusX, radiusDh,     dh - botR,     R)
-            var lb = bottomCorner(hasLeftBottomCorner,  leftBottomRadiusY,  rWallX,  Math.max(0, rWallX - botR),    R)
-            var rb = bottomCorner(hasRightBottomCorner, rightBottomRadiusY, hw - ox, Math.max(0, hw - (ox + botL)), R)
+            var lb = hasLeftBottomCorner
+                ? bottomCorner(true, leftBottomRadiusY, rWallX - ox, Math.max(0, rWallX - ox - botR), R)
+                : bottomCorner(_dynamicLeftBottom && _dynamicLeftBottomBlend > 0.01, leftBottomRadiusY, rWallX - ox, Math.max(0, rWallX - ox - botR), R, _dynamicLeftBottomBlend)
+            var rb = hasRightBottomCorner
+                ? bottomCorner(true, rightBottomRadiusY, rWallX - ox, Math.max(0, rWallX - ox - botL), R)
+                : bottomCorner(_dynamicRightBottom && _dynamicRightBottomBlend > 0.01, rightBottomRadiusY, rWallX - ox, Math.max(0, rWallX - ox - botL), R, _dynamicRightBottomBlend)
 
             function f(v) { return Number(v).toFixed(2) }
 
@@ -276,18 +290,18 @@ ModuleButton {
             }
 
             if (rb) {
-                p += "L " + f(hw) + " " + f(totalY + rb.b) + " C " + f(hw) + " " + f(totalY + rb.b * rb.cB) + ", " + f(hw - rb.s * rb.cS) + " " + f(totalY) + ", " + f(hw - rb.s) + " " + f(totalY) + " "
+                p += "L " + f(rWallX) + " " + f(totalY + rb.b) + " C " + f(rWallX) + " " + f(totalY + rb.b * rb.cB) + ", " + f(rWallX - rb.s * rb.cS) + " " + f(totalY) + ", " + f(rWallX - rb.s) + " " + f(totalY) + " "
             } else if (botR > 0.1) {
                 p += "C " + f(rWallX) + " " + f(totalY - botR * ik) + ", " + f(rWallX - botR * ik) + " " + f(totalY) + ", " + f(rWallX - botR) + " " + f(totalY) + " "
             } else {
                 p += "L " + f(rWallX) + " " + f(totalY) + " "
             }
 
-            var lBotCornerX = lb ? lb.s : (ox + botL)
+            var lBotCornerX = lb ? (ox + lb.s) : (ox + botL)
             p += "L " + f(lBotCornerX) + " " + f(totalY) + " "
 
             if (lb) {
-                p += "C " + f(lb.s * lb.cS) + " " + f(totalY) + ", 0 " + f(totalY + lb.b * lb.cB) + ", 0 " + f(totalY + lb.b) + " L 0 " + f(totalY) + " "
+                p += "C " + f(ox + lb.s * lb.cS) + " " + f(totalY) + ", " + f(ox) + " " + f(totalY + lb.b * lb.cB) + ", " + f(ox) + " " + f(totalY + lb.b) + " L " + f(ox) + " " + f(totalY) + " "
             } else if (botL > 0.1) {
                 p += "C " + f(ox + botL * ik) + " " + f(totalY) + ", " + f(ox) + " " + f(totalY - botL * ik) + ", " + f(ox) + " " + f(totalY - botL) + " "
             } else {
@@ -504,6 +518,18 @@ ModuleButton {
             var gx = root._globalX
             var win = root.Window.window
             var winWidth = (win && win.width > 0) ? win.width : Screen.width
+
+            if (align === "screenLeft" || align === "screenRight") {
+                if (!root.contentVisible || winWidth <= 0) return (rw - w) / 2
+                var wC = root.collapsedWidth
+                var wE = root.expandedDropdownWidth
+                var t = wE > wC ? Math.max(0, Math.min(1, (w - wC) / (wE - wC))) : root.contentOpacity
+                var startX = (rw - wC) / 2
+                var targetX = align === "screenLeft"
+                    ? -gx
+                    : Math.max(root.leftEdgeGap - gx, winWidth - gx - wE)
+                return startX + t * (targetX - startX)
+            }
 
             // Resolve placement against final target width so the overlay does not slide mid-animation.
             var wT = (root.expanded || root.bodyExpanded || root.pillDropped) ? root.expandedDropdownWidth : w

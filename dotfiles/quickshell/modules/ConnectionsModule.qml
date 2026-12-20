@@ -120,10 +120,9 @@ ExpandableModule {
     readonly property int collapsedPaddingRight: pillInsetH + collapsedInnerPaddingRight
 
     naturalWidth: Math.max(Theme.moduleHeight, Math.round(labelRow.implicitWidth + collapsedPaddingLeft + collapsedPaddingRight))
-    dropdownAlignment: "center"
+    dropdownAlignment: "screenRight"
     leftCornerStyle: "side"
     rightCornerStyle: "side"
-    lockInverseRadiusWhenOpen: true
 
     wheelScrollEnabled: true
     onWheelStep: (direction) => {
