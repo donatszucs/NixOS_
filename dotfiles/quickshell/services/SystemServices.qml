@@ -237,6 +237,39 @@ Item {
         }
     }
 
+    function isSpecialActive(specName) {
+        if (!specName) return false
+        var fullName = specName.indexOf("special:") === 0 ? specName : ("special:" + specName)
+        for (var mon in root.activeSpecialWorkspaces) {
+            if (root.activeSpecialWorkspaces[mon] === fullName) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function toggleSpecial(specName, screenName) {
+        var fullName = specName.indexOf("special:") === 0 ? specName : ("special:" + specName)
+        var targetName = specName.indexOf("special:") === 0 ? specName.substring(8) : specName
+        var activeOn = ""
+        for (var mon in root.activeSpecialWorkspaces) {
+            if (root.activeSpecialWorkspaces[mon] === fullName) {
+                activeOn = mon
+                break
+            }
+        }
+
+        if (activeOn !== "") {
+            Hyprland.dispatch("hl.dsp.focus({ monitor = '" + activeOn + "' })")
+            Hyprland.dispatch("hl.dsp.workspace.toggle_special('" + targetName + "')")
+        } else {
+            if (screenName && screenName !== "") {
+                Hyprland.dispatch("hl.dsp.focus({ monitor = '" + screenName + "' })")
+            }
+            Hyprland.dispatch("hl.dsp.workspace.toggle_special('" + targetName + "')")
+        }
+    }
+
     readonly property var pwAudio: Pipewire.defaultAudioSink ? Pipewire.defaultAudioSink.audio : null
     readonly property var pwSourceAudio: Pipewire.defaultAudioSource ? Pipewire.defaultAudioSource.audio : null
     readonly property bool audioMuted: pwAudio ? pwAudio.muted : false

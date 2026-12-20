@@ -91,24 +91,7 @@ ModuleButton {
     }
 
     function toggleSpecial(specName) {
-        var fullName = "special:" + specName;
-        var activeOn = "";
-        for (var mon in root.activeSpecialWorkspaces) {
-            if (root.activeSpecialWorkspaces[mon] === fullName) {
-                activeOn = mon;
-                break;
-            }
-        }
-
-        if (activeOn !== "") {
-            Hyprland.dispatch("hl.dsp.focus({ monitor = '" + activeOn + "' })");
-            Hyprland.dispatch("hl.dsp.workspace.toggle_special('" + specName + "')");
-        } else {
-            if (root.screenName && root.screenName !== "") {
-                Hyprland.dispatch("hl.dsp.focus({ monitor = '" + root.screenName + "' })");
-            }
-            Hyprland.dispatch("hl.dsp.workspace.toggle_special('" + specName + "')");
-        }
+        SystemServices.toggleSpecial(specName, root.screenName);
     }
 
     readonly property var monitorWorkspaces: {

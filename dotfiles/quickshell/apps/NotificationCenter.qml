@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications as Notif
@@ -29,11 +28,13 @@ Item {
     readonly property real targetListHeight: {
         var sum = 0
         var hasVisible = false
+        var cap = notifCenter.maxCardHeight + itemGap
         for (var i = 0; i < groupRepeater.count; ++i) {
             var g = groupRepeater.itemAt(i)
             if (g && g.targetHeight > 0) {
                 sum += g.targetHeight
                 hasVisible = true
+                if (sum >= cap) break
             }
         }
         return hasVisible ? Math.max(0, sum - itemGap) : 0
@@ -44,14 +45,12 @@ Item {
     readonly property bool hasActiveToasts: SharedState.hasActiveToasts
     property string screenName: ""
 
-    readonly property int totalCount: SharedState.notificationsModel.count
-    readonly property int activeCount: Math.max(0, totalCount - Object.keys(SharedState.dismissingNotifs).length)
+    readonly property int totalCount: SharedState.totalNotificationCount
+    readonly property int activeCount: Math.max(0, totalCount - SharedState.dismissingCount)
 
     Connections {
-        target: SharedState.notificationsModel
-        function onRowsInserted(parent, first, last) {
-            if (first === 0) notifFlickable.contentY = 0
-        }
+        target: SharedState
+        function onNotificationAddedAtTop() { notifFlickable.contentY = 0 }
     }
 
     readonly property bool rawHovered: (cornerHoverHandler && cornerHoverHandler.hovered) || (containerRect && containerRect.isHovered === true)
@@ -183,6 +182,19 @@ Item {
                 }
             }
 
+            OuterShadow {
+                x: card.x - pad
+                y: card.y - pad
+                targetWidth: card.width
+                targetHeight: card.height
+                radius: card.radius
+                shadowEnabled: card.showCenterChrome && card.visible
+                shadowColor: card.shadowColor
+                shadowBlur: card.shadowBlur
+                shadowVerticalOffset: card.shadowVerticalOffset
+                shadowHorizontalOffset: card.shadowHorizontalOffset
+            }
+
             BaseCard {
                 id: card
                 anchors.fill: parent
@@ -213,7 +225,7 @@ Item {
 
                 color: showCenterChrome ? defaultColor : "transparent"
                 clip: showCenterChrome
-                shadowEnabled: showCenterChrome
+                shadowEnabled: false
 
                 opacity: notifCenter.isCardOpen ? 1.0 : 0.0
                 visible: opacity > 0
@@ -427,7 +439,7 @@ Item {
 
                             Repeater {
                                 id: groupRepeater
-                                model: SharedState.groupsModel
+                                model: (notifCenter.isCardOpen || card.visible) ? SharedState.groupsModel : null
                                 delegate: NotificationGroup {
                                     width: notifColumn.width
                                 }
@@ -458,6 +470,22 @@ Item {
         }
     }
 
+    Component {
+        id: toastComponent
+        NotificationToast {
+            readonly property var _slot: parent ? parent.slotRef : null
+            width: parent ? parent.width : 0
+            notif: _slot ? _slot.notifData : null
+            notifIndex: _slot ? _slot.index : 0
+            group: _slot ? _slot.grpRef : null
+            onImplicitHeightChanged: {
+                if (_slot && implicitHeight > 0 && _slot.cachedHeight !== implicitHeight) {
+                    _slot.cachedHeight = implicitHeight
+                }
+            }
+        }
+    }
+
     component NotificationToast: ModuleButton {
         id: toastRow
 
@@ -469,39 +497,34 @@ Item {
         readonly property bool isToastActive: toastState !== null
         readonly property int toastRev: toastState ? toastState.rev : 0
         readonly property int toastDuration: toastState ? toastState.duration : 0
-        readonly property bool isDismissing: SharedState.isNotificationDismissing(toastRow.notif)
-        property string cachedImage: (notif && notif.image) ? notif.image : ""
+        readonly property bool wantTimerBorder: toastRow.isToastActive && toastRow.toastDuration > 0 && !SharedState.vramSavingMode
+        property bool _timerBorderActive: wantTimerBorder
+        onWantTimerBorderChanged: if (wantTimerBorder) _timerBorderActive = true
 
-        readonly property bool hasInlineReply: notif && notif.hasInlineReply
-        readonly property bool isCritical: notif && notif.urgency === Notif.NotificationUrgency.Critical
-        readonly property int effectiveTimeout: SharedState.getToastTimeout(toastRow.notif)
+        property string cachedImage: ""
+        property string timestampText: ""
+
+        readonly property bool hasInlineReply: !!(notif && notif.hasInlineReply)
+        readonly property bool hasActions: !!(notif && notif.actions && notif.actions.length > 0)
+        readonly property bool isCritical: !!(notif && notif.urgency === Notif.NotificationUrgency.Critical)
 
         variant: isCritical ? "red" : "neutral"
         radius: group ? Math.max(4, group.cardRadius - group.toastMargin) : Math.max(4, (!notifCenter.showAllNotifications ? Theme.cardRadius : Theme.cardItemRadius) - 6)
         border.width: 0
         clip: true
 
-        readonly property bool isNewest: group ? (group.firstActiveNotif === toastRow.notif) : (notifIndex === 0)
-        readonly property bool inGroupView: group ? (group.expanded || !group.grouped || isNewest) : true
-        readonly property bool shouldBeVisible: !isDismissing && (notifCenter.showAllNotifications ? inGroupView : isToastActive)
-
         readonly property int minCol0Height: (cachedImage !== "" ? 74 : 40)
         implicitHeight: Math.max(contentGrid.implicitHeight + 20, minCol0Height + 20)
+        height: implicitHeight
 
-        // Visible fraction (0..1).
-        readonly property real shownFraction: implicitHeight > 0 ? Math.min(1, height / implicitHeight) : 0
+        function syncMeta() {
+            var meta = SharedState.getNotificationMeta(toastRow.notif)
+            toastRow.timestampText = meta ? meta.timestamp : Qt.formatDateTime(new Date(), "HH:mm")
+            toastRow.cachedImage = (meta && meta.cachedImage) ? meta.cachedImage : ((toastRow.notif && toastRow.notif.image) ? toastRow.notif.image : "")
+        }
 
-        // Start collapsed so new toasts grow in.
-        property bool ready: false
-        Component.onCompleted: Qt.callLater(() => toastRow.ready = true)
-
-        // Toast height drives group, list, and container heights.
-        height: (shouldBeVisible && ready) ? implicitHeight : 0
-        visible: height > 0
-        opacity: (shouldBeVisible && ready) ? 1.0 : 0.0
-
-        Behavior on height { NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutQuint } }
-        Behavior on opacity { NumberAnimation { duration: Theme.verticalDuration / 2; easing.type: Easing.OutCubic } }
+        onNotifChanged: syncMeta()
+        Component.onCompleted: syncMeta()
 
         onHoveredChanged: {
             if (toastRow.hovered && toastRow.isToastActive) {
@@ -513,26 +536,19 @@ Item {
             SharedState.dismissNotification(toastRow.notif)
         }
 
-        function submitInlineReply() {
+        function submitInlineReply(replyText) {
             if (!toastRow.notif || !toastRow.hasInlineReply) return
-            var replyText = replyInput.text.trim()
-            if (replyText.length === 0) return
-            toastRow.notif.sendInlineReply(replyText)
-            replyInput.text = ""
+            var trimmed = replyText.trim()
+            if (trimmed.length === 0) return
+            toastRow.notif.sendInlineReply(trimmed)
             SharedState.dismissNotification(toastRow.notif)
-        }
-
-        function revive() {
-            if (toastRow.notif && toastRow.notif.image !== "")
-                toastRow.cachedImage = toastRow.notif.image
-            timeText.text = Qt.formatDateTime(new Date(), "HH:mm")
         }
 
         Connections {
             target: toastRow.notif
-            function onBodyChanged()    { toastRow.revive() }
-            function onSummaryChanged() { toastRow.revive() }
-            function onImageChanged()   { toastRow.revive() }
+            function onBodyChanged()    { toastRow.syncMeta() }
+            function onSummaryChanged() { toastRow.syncMeta() }
+            function onImageChanged()   { toastRow.syncMeta() }
         }
 
         onClicked: {
@@ -547,7 +563,7 @@ Item {
             anchors.right: parent.right
             anchors.topMargin: 15
             anchors.rightMargin: 20
-            text: Qt.formatDateTime(new Date(), "HH:mm")
+            text: toastRow.timestampText
             font.family: Theme.font
             font.pixelSize: Theme.fontSize - 3
             font.bold: true
@@ -569,7 +585,7 @@ Item {
                 Layout.column: 0
                 Layout.alignment: Qt.AlignLeft | Qt.AlignTop
 
-                readonly property bool hasAppIcon: toastRow.notif && (toastRow.notif.appIcon !== "" || toastRow.notif.desktopEntry !== "")
+                readonly property bool hasAppIcon: !!(toastRow.notif && (toastRow.notif.appIcon !== "" || toastRow.notif.desktopEntry !== ""))
                 readonly property bool hasImage: toastRow.cachedImage !== ""
                 readonly property int mainSize: hasImage ? 68 : 40
                 readonly property int badgeSize: 26
@@ -577,52 +593,49 @@ Item {
                 Layout.preferredWidth: mainSize + (hasImage ? 6 : 0)
                 Layout.preferredHeight: mainSize + (hasImage ? 6 : 0)
 
-                Item {
-                    id: sentImageBox
-                    visible: mediaItem.hasImage
-                    x: 0
-                    y: 0
+                Loader {
+                    active: mediaItem.hasImage
                     width: mediaItem.mainSize
                     height: mediaItem.mainSize
-                    readonly property real radius: Theme.cardButtonRadius
+                    sourceComponent: Item {
+                        Image {
+                            id: sentImageRaw
+                            anchors.fill: parent
+                            source: toastRow.cachedImage
+                            fillMode: Image.PreserveAspectCrop
+                            smooth: true
+                            cache: true
+                            asynchronous: true
+                            sourceSize.width: 160
+                            sourceSize.height: 160
+                            visible: false
+                        }
 
-                    Image {
-                        id: sentImageRaw
-                        anchors.fill: parent
-                        source: toastRow.cachedImage
-                        fillMode: Image.PreserveAspectCrop
-                        smooth: true
-                        cache: true
-                        asynchronous: true
-                        sourceSize.width: 160
-                        sourceSize.height: 160
-                        visible: false
-                    }
+                        ShaderEffect {
+                            anchors.fill: parent
+                            fragmentShader: Qt.resolvedUrl("../elements/shaders/rounded_clip.frag.qsb")
+                            visible: sentImageRaw.status === Image.Ready
+                            property var source: sentImageRaw
+                            readonly property real _srcAspect: (sentImageRaw.implicitWidth > 0 && sentImageRaw.implicitHeight > 0) ? (sentImageRaw.implicitWidth / sentImageRaw.implicitHeight) : 1.0
+                            readonly property real _dstAspect: (width > 0 && height > 0) ? (width / height) : 1.0
+                            property vector2d itemSize: Qt.vector2d(width, height)
+                            property vector2d uvScale: _srcAspect > _dstAspect
+                                ? Qt.vector2d(_dstAspect / _srcAspect, 1.0)
+                                : Qt.vector2d(1.0, _srcAspect / _dstAspect)
+                            property real radius: Theme.cardButtonRadius
+                            property real brightness: 0.0
+                            property real contrast: 0.0
+                        }
 
-                    ShaderEffect {
-                        anchors.fill: parent
-                        fragmentShader: Qt.resolvedUrl("../elements/shaders/rounded_clip.frag.qsb")
-                        visible: sentImageRaw.status === Image.Ready
-                        property var source: sentImageRaw
-                        readonly property real _srcAspect: (sentImageRaw.implicitWidth > 0 && sentImageRaw.implicitHeight > 0) ? (sentImageRaw.implicitWidth / sentImageRaw.implicitHeight) : 1.0
-                        readonly property real _dstAspect: (width > 0 && height > 0) ? (width / height) : 1.0
-                        property vector2d itemSize: Qt.vector2d(width, height)
-                        property vector2d uvScale: _srcAspect > _dstAspect
-                            ? Qt.vector2d(_dstAspect / _srcAspect, 1.0)
-                            : Qt.vector2d(1.0, _srcAspect / _dstAspect)
-                        property real radius: sentImageBox.radius
-                        property real brightness: 0.0
-                        property real contrast: 0.0
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (toastRow.cachedImage.startsWith("file://") || toastRow.cachedImage.startsWith("/")) {
-                                Qt.openUrlExternally(toastRow.cachedImage)
-                            } else {
-                                toastRow.dismiss()
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (toastRow.cachedImage.startsWith("file://") || toastRow.cachedImage.startsWith("/")) {
+                                    Qt.openUrlExternally(toastRow.cachedImage)
+                                } else {
+                                    toastRow.dismiss()
+                                }
                             }
                         }
                     }
@@ -664,6 +677,7 @@ Item {
                         fillMode: Image.PreserveAspectFit
                         smooth: true
                         cache: true
+                        asynchronous: true
                         sourceSize.width: 64
                         sourceSize.height: 64
                     }
@@ -688,9 +702,11 @@ Item {
                 spacing: 3
 
                 Text {
-                    visible: toastRow.notif && text !== ""
-                    text: toastRow.notif ? toastRow.notif.summary : ""
-                    textFormat: Text.StyledText
+                    readonly property string raw: toastRow.notif ? toastRow.notif.summary : ""
+                    readonly property bool isRich: raw.indexOf("<") !== -1 || raw.indexOf("&") !== -1
+                    visible: raw !== ""
+                    text: raw
+                    textFormat: isRich ? Text.StyledText : Text.PlainText
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize + 2
                     font.bold: true
@@ -713,9 +729,11 @@ Item {
 
                 Text {
                     id: bodyText
-                    visible: toastRow.notif && text !== ""
-                    text: (toastRow.notif && toastRow.notif.body) ? String(toastRow.notif.body).replace(/\n/g, "<br>") : ""
-                    textFormat: Text.StyledText
+                    readonly property string raw: (toastRow.notif && toastRow.notif.body) ? String(toastRow.notif.body) : ""
+                    readonly property bool isRich: raw.indexOf("<") !== -1 || raw.indexOf("&") !== -1
+                    visible: raw !== ""
+                    text: isRich ? raw.replace(/\n/g, "<br>") : raw
+                    textFormat: isRich ? Text.StyledText : Text.PlainText
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSize - 1
                     color: toastRow.textColor
@@ -742,191 +760,177 @@ Item {
                     border.width: 2
                     textFont: Theme.fontSize - 3
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (bodyText.maximumLineCount === 5) {
-                            bodyText.maximumLineCount = 1000
-                        } else {
-                            bodyText.maximumLineCount = 5
-                        }
-                    }
+                    onClicked: bodyText.maximumLineCount = bodyText.maximumLineCount === 5 ? 1000 : 5
                 }
             }
 
-            Flickable {
-                id: actionFlickable
+            Loader {
                 Layout.row: 2
                 Layout.column: 0
                 Layout.columnSpan: 2
                 Layout.fillWidth: true
                 Layout.preferredHeight: 26
-                visible: toastRow.notif && toastRow.notif.actions.length > 0
-                clip: true
-                contentWidth: actionRow.implicitWidth
-                contentHeight: 26
-                interactive: true
-                boundsBehavior: Flickable.StopAtBounds
+                active: toastRow.hasActions
+                visible: active
+                sourceComponent: Flickable {
+                    clip: true
+                    contentWidth: actionRow.implicitWidth
+                    contentHeight: 26
+                    interactive: true
+                    boundsBehavior: Flickable.StopAtBounds
 
-                Row {
-                    id: actionRow
-                    spacing: 6
-                    anchors.verticalCenter: parent.verticalCenter
+                    Row {
+                        id: actionRow
+                        spacing: 6
+                        anchors.verticalCenter: parent.verticalCenter
 
-                    Repeater {
-                        model: toastRow.notif ? toastRow.notif.actions : []
-                        delegate: ModuleButton {
-                            variant: "neutral"
-                            label: modelData.text
-                            border.width: 2
-                            height: 24
-                            radius: Theme.moduleEdgeRadius / 2
-                            textFont: Theme.fontSize - 2
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: modelData.invoke()
+                        Repeater {
+                            model: toastRow.notif ? toastRow.notif.actions : []
+                            delegate: ModuleButton {
+                                variant: "neutral"
+                                label: modelData.text
+                                border.width: 2
+                                height: 24
+                                radius: Theme.moduleEdgeRadius / 2
+                                textFont: Theme.fontSize - 2
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: modelData.invoke()
+                            }
                         }
                     }
                 }
             }
 
-            ModuleButton {
-                id: inlineReplyRow
+            Loader {
                 Layout.row: 3
                 Layout.column: 0
                 Layout.columnSpan: 2
                 Layout.fillWidth: true
-                visible: toastRow.hasInlineReply
-                implicitHeight: 28
+                Layout.preferredHeight: 28
+                active: toastRow.hasInlineReply
+                visible: active
+                sourceComponent: ModuleButton {
+                    variant: "neutral"
+                    noHoverColorChange: true
+                    radius: Theme.moduleEdgeRadius / 2
+                    cursorShape: Qt.PointingHandCursor
 
-                variant: "neutral"
-                noHoverColorChange: true
-                radius: Theme.moduleEdgeRadius / 2
-                cursorShape: Qt.PointingHandCursor
+                    Component.onDestruction: if (replyInput.activeFocus) notifCenter.inlineReplyInputFocused = false
 
-                TextInput {
-                    id: replyInput
-                    anchors {
-                        fill: parent
-                        leftMargin: 8
-                        rightMargin: 8
-                    }
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.palette("neutral").text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontSize - 1
-                    clip: true
-
-                    Text {
-                        anchors.fill: parent
-                        verticalAlignment: Text.AlignVCenter
-                        text: (toastRow.notif && toastRow.notif.inlineReplyPlaceholder !== "")
-                                ? toastRow.notif.inlineReplyPlaceholder
-                                : "Reply..."
+                    TextInput {
+                        id: replyInput
+                        anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
+                        verticalAlignment: TextInput.AlignVCenter
                         color: Theme.palette("neutral").text
-                        opacity: 0.7
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSize - 1
-                        visible: !replyInput.text.length
-                    }
+                        clip: true
 
-                    Keys.onReturnPressed: {
-                        notifCenter.inlineReplyInputFocused = false
-                        toastRow.submitInlineReply()
-                    }
-                    onActiveFocusChanged: {
-                        notifCenter.inlineReplyInputFocused = activeFocus
+                        Text {
+                            anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
+                            text: (toastRow.notif && toastRow.notif.inlineReplyPlaceholder !== "")
+                                    ? toastRow.notif.inlineReplyPlaceholder
+                                    : "Reply..."
+                            color: Theme.palette("neutral").text
+                            opacity: 0.7
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontSize - 1
+                            visible: !replyInput.text.length
+                        }
+
+                        Keys.onReturnPressed: {
+                            notifCenter.inlineReplyInputFocused = false
+                            var txt = replyInput.text
+                            replyInput.text = ""
+                            toastRow.submitInlineReply(txt)
+                        }
+                        onActiveFocusChanged: notifCenter.inlineReplyInputFocused = activeFocus
                     }
                 }
             }
-
         }
 
-        BorderProgressIndicator {
-            id: notifTimerBorder
+        Loader {
             anchors.fill: parent
             z: 5
+            active: toastRow._timerBorderActive
+            sourceComponent: BorderProgressIndicator {
+                id: notifTimerBorder
+                progress: 1.0
+                unwind: true
+                active: toastRow.wantTimerBorder && progress > 0.002
+                radius: toastRow.radius
+                accentColor: toastRow.group ? toastRow.group.appAccent : Theme.palettePaper
 
-            progress: 1.0
-            unwind: true
-            active: toastRow.isToastActive && toastRow.toastDuration > 0 && progress > 0.002
-            radius: toastRow.radius
-            accentColor: toastRow.group ? toastRow.group.appAccent : Theme.palettePaper
+                property int lastSyncedRev: 0
 
-            property int lastSyncedRev: 0
+                onOpacityChanged: if (opacity <= 0.001 && !toastRow.wantTimerBorder) toastRow._timerBorderActive = false
 
-            function syncTimerAnimation() {
-                timerSeqAnim.stop()
-                resetPulse()
+                function syncTimerAnimation() {
+                    timerSeqAnim.stop()
+                    resetPulse()
 
-                var state = SharedState.getActiveToast(toastRow.notif)
-                if (SharedState.vramSavingMode || !state || state.duration <= 0 || state.expireAt <= 0) {
-                    if (!state || state.duration <= 0 || state.expireAt <= 0) {
-                        lastSyncedRev = 0
+                    var state = SharedState.getActiveToast(toastRow.notif)
+                    if (SharedState.vramSavingMode || !state || state.duration <= 0 || state.expireAt <= 0) {
+                        if (!state || state.duration <= 0 || state.expireAt <= 0) lastSyncedRev = 0
+                        return
                     }
-                    return
-                }
 
-                var remaining = Math.max(0, state.expireAt - Date.now())
-                if (remaining <= 0) {
-                    progress = 0.0
+                    var remaining = Math.max(0, state.expireAt - Date.now())
+                    if (remaining <= 0) {
+                        progress = 0.0
+                        lastSyncedRev = state.rev
+                        return
+                    }
+
+                    var isUpdate = lastSyncedRev > 0 && lastSyncedRev !== state.rev
+                    var shouldRefill = isUpdate && progress > 0.01 && progress < 0.98 && remaining > 260
                     lastSyncedRev = state.rev
-                    return
+
+                    var targetProgress = Math.max(0, Math.min(1, remaining / state.duration))
+                    if (shouldRefill) {
+                        refillAnim.from = progress
+                        refillAnim.to = targetProgress
+                        refillAnim.duration = 180
+                        drainAnim.from = targetProgress
+                        drainAnim.to = 0.0
+                        drainAnim.duration = Math.max(1, Math.round(remaining - 180))
+                        timerSeqAnim.restart()
+                        pulse()
+                    } else {
+                        refillAnim.from = targetProgress
+                        refillAnim.to = targetProgress
+                        refillAnim.duration = 0
+                        progress = targetProgress
+                        drainAnim.from = targetProgress
+                        drainAnim.to = 0.0
+                        drainAnim.duration = Math.max(1, Math.round(remaining))
+                        timerSeqAnim.restart()
+                        if (isUpdate) pulse()
+                    }
                 }
 
-                var isUpdate = lastSyncedRev > 0 && lastSyncedRev !== state.rev
-                var shouldRefill = isUpdate && progress > 0.01 && progress < 0.98 && remaining > 260
-                lastSyncedRev = state.rev
+                Component.onCompleted: syncTimerAnimation()
 
-                var targetProgress = Math.max(0, Math.min(1, remaining / state.duration))
-                if (shouldRefill) {
-                    refillAnim.from = progress
-                    refillAnim.to = targetProgress
-                    refillAnim.duration = 180
-                    drainAnim.from = targetProgress
-                    drainAnim.to = 0.0
-                    drainAnim.duration = Math.max(1, Math.round(remaining - 180))
-                    timerSeqAnim.restart()
-                    pulse()
-                } else {
-                    refillAnim.from = targetProgress
-                    refillAnim.to = targetProgress
-                    refillAnim.duration = 0
-                    progress = targetProgress
-                    drainAnim.from = targetProgress
-                    drainAnim.to = 0.0
-                    drainAnim.duration = Math.max(1, Math.round(remaining))
-                    timerSeqAnim.restart()
-                    if (isUpdate) pulse()
+                Connections {
+                    target: toastRow
+                    function onToastRevChanged() { notifTimerBorder.syncTimerAnimation() }
+                    function onNotifChanged() {
+                        notifTimerBorder.lastSyncedRev = 0
+                        notifTimerBorder.syncTimerAnimation()
+                    }
                 }
-            }
 
-            Component.onCompleted: syncTimerAnimation()
-
-            Connections {
-                target: toastRow
-                function onToastRevChanged() { notifTimerBorder.syncTimerAnimation() }
-                function onNotifChanged() {
-                    notifTimerBorder.lastSyncedRev = 0
-                    notifTimerBorder.syncTimerAnimation()
+                Connections {
+                    target: SharedState
+                    function onVramSavingModeChanged() { notifTimerBorder.syncTimerAnimation() }
                 }
-            }
 
-            Connections {
-                target: SharedState
-                function onVramSavingModeChanged() { notifTimerBorder.syncTimerAnimation() }
-            }
-
-            SequentialAnimation {
-                id: timerSeqAnim
-                NumberAnimation {
-                    id: refillAnim
-                    target: notifTimerBorder
-                    property: "progress"
-                    easing.type: Easing.OutCubic
-                }
-                NumberAnimation {
-                    id: drainAnim
-                    target: notifTimerBorder
-                    property: "progress"
-                    easing.type: Easing.Linear
+                SequentialAnimation {
+                    id: timerSeqAnim
+                    NumberAnimation { id: refillAnim; target: notifTimerBorder; property: "progress"; easing.type: Easing.OutCubic }
+                    NumberAnimation { id: drainAnim; target: notifTimerBorder; property: "progress"; easing.type: Easing.Linear }
                 }
             }
         }
@@ -940,18 +944,59 @@ Item {
 
         ListModel { id: appNotifsModel }
         property var newest: null
+        property int totalInGroup: 0
+        property int activeGroupCount: 0
+        property var firstActiveNotif: null
 
         function syncAppNotifs() {
-            var list = SharedState.notificationsOf(grp.appName)
-            SharedState.syncModel(appNotifsModel, "notifData", list)
-            grp.newest = list.length > 0 ? list[0] : null
+            if (!notifCenter.isCardOpen && card.visible) return
+            var all = SharedState.notificationsOf(grp.appName)
+            var active = 0
+            var first = null
+            for (var i = 0; i < all.length; ++i) {
+                if (!SharedState.isNotificationDismissing(all[i])) {
+                    active += 1
+                    if (!first) first = all[i]
+                }
+            }
+            grp.newest = all.length > 0 ? all[0] : null
+            grp.totalInGroup = all.length
+            grp.activeGroupCount = active
+            grp.firstActiveNotif = first
+
+            var dispCount = active > 0 ? active : all.length
+            var filtered = []
+            if (notifCenter.showAllNotifications) {
+                if (grp.expanded || dispCount <= 1 || !first) {
+                    filtered = all
+                } else {
+                    for (var j = 0; j < all.length; ++j) {
+                        var n = all[j]
+                        if (n === first || SharedState.isNotificationDismissing(n)) filtered.push(n)
+                    }
+                }
+            } else {
+                for (var k = 0; k < all.length; ++k) {
+                    var tn = all[k]
+                    if (SharedState.isToastActive(tn) || SharedState.isNotificationDismissing(tn)) filtered.push(tn)
+                }
+            }
+            SharedState.syncModel(appNotifsModel, "notifData", filtered)
         }
 
         Component.onCompleted: syncAppNotifs()
+        onExpandedChanged: syncAppNotifs()
 
         Connections {
             target: SharedState
             function onNotificationListChanged() { grp.syncAppNotifs() }
+            function onDismissingNotifsChanged() { grp.syncAppNotifs() }
+            function onActiveToastsChanged() { if (!notifCenter.showAllNotifications) grp.syncAppNotifs() }
+        }
+
+        Connections {
+            target: notifCenter
+            function onShowAllNotificationsChanged() { grp.syncAppNotifs() }
         }
 
         function dismissGroup() {
@@ -959,26 +1004,9 @@ Item {
         }
 
         readonly property int count: appNotifsModel.count
-        readonly property var firstActiveNotif: {
-            var _ = SharedState.dismissingNotifs
-            for (var i = 0; i < appNotifsModel.count; ++i) {
-                var d = appNotifsModel.get(i).notifData
-                if (d && !SharedState.isNotificationDismissing(d)) return d
-            }
-            return null
-        }
-        readonly property int activeGroupCount: {
-            var c = 0
-            var _ = SharedState.dismissingNotifs
-            for (var i = 0; i < appNotifsModel.count; ++i) {
-                var d = appNotifsModel.get(i).notifData
-                if (d && !SharedState.isNotificationDismissing(d)) c++
-            }
-            return c
-        }
-        readonly property int displayCount: activeGroupCount > 0 ? activeGroupCount : count
+        readonly property int displayCount: activeGroupCount > 0 ? activeGroupCount : totalInGroup
         readonly property bool grouped: displayCount > 1
-        readonly property bool hasCritical: firstActiveNotif && firstActiveNotif.urgency === Notif.NotificationUrgency.Critical
+        readonly property bool hasCritical: !!(firstActiveNotif && firstActiveNotif.urgency === Notif.NotificationUrgency.Critical)
         readonly property int headerHeight: 34
         readonly property int peekHeight: 10
         readonly property int toastGap: 5
@@ -998,11 +1026,13 @@ Item {
         readonly property real targetHeight: {
             var sum = 0
             var hasVisible = false
+            var cap = notifCenter.maxCardHeight + notifCenter.itemGap
             for (var i = 0; i < toastsRepeater.count; ++i) {
                 var item = toastsRepeater.itemAt(i)
                 if (item && item.targetSlotHeight > 0) {
                     sum += item.targetSlotHeight
                     hasVisible = true
+                    if (sum >= cap) break
                 }
             }
             if (!hasVisible) return 0
@@ -1020,7 +1050,7 @@ Item {
         readonly property real toastsHeight: Math.max(0, toastsCol.implicitHeight - toastGap * groupFraction)
         readonly property real bodyHeight: headerSlot + toastsHeight + peekSlot + cardBottomPad
         height: bodyHeight + notifCenter.itemGap * groupFraction
-        visible: height > 0
+        visible: count > 0 && height > 0
         clip: false
 
         readonly property string iconSource: {
@@ -1038,8 +1068,9 @@ Item {
             width: parent.width
             height: grp.bodyHeight
             y: 0
-            visible: grp.groupFraction > 0
+            visible: grp.count > 0 && grp.groupFraction > 0
             opacity: grp.groupFraction
+            shadowEnabled: true
 
             hasHeader: true
             headerHeight: grp.headerHeight
@@ -1071,6 +1102,8 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         fillMode: Image.PreserveAspectFit
                         smooth: true
+                        cache: true
+                        asynchronous: true
                         sourceSize.width: 32
                         sourceSize.height: 32
                         visible: status === Image.Ready
@@ -1179,18 +1212,50 @@ Item {
                             id: slot
                             required property var notifData
                             required property int index
-                            readonly property alias toastFraction: toast.shownFraction
-                            readonly property real targetSlotHeight: toast.shouldBeVisible ? (toast.implicitHeight + grp.toastGap) : 0
+                            readonly property var grpRef: grp
+
+                            readonly property bool isDismissing: SharedState.isNotificationDismissing(slot.notifData)
+                            readonly property bool shouldBeVisible: !isDismissing && (
+                                notifCenter.showAllNotifications
+                                    ? (grp.expanded || !grp.grouped || grp.firstActiveNotif === slot.notifData)
+                                    : SharedState.isToastActive(slot.notifData)
+                            )
+                            readonly property bool isFresh: (Date.now() - SharedState.getAddedAt(slot.notifData)) < 250
+                            property bool ready: !isFresh
+                            property real cachedHeight: 80
+                            Component.onCompleted: if (slot.isFresh) Qt.callLater(() => slot.ready = true)
+
+                            // Use constant header height here so inViewport does not cycle through groupFraction.
+                            readonly property real itemTop: grp.y + grp.headerHeight + grp.innerPad + slot.y
+                            readonly property real viewH: Math.max(notifFlickable.height, notifCenter.maxCardHeight)
+                            readonly property bool inViewport: itemTop + cachedHeight >= notifFlickable.contentY - 120
+                                && itemTop <= notifFlickable.contentY + viewH + 120
+
+                            readonly property real rawHeight: toastLoader.item ? toastLoader.item.implicitHeight : cachedHeight
+                            readonly property real targetSlotHeight: shouldBeVisible ? (rawHeight + grp.toastGap) : 0
+                            readonly property real toastFraction: (targetSlotHeight > 0 && height > 0) ? Math.min(1, height / targetSlotHeight) : 0
 
                             width: toastsCol.width
-                            height: toast.height + grp.toastGap * toast.shownFraction
+                            height: (shouldBeVisible && ready) ? (rawHeight + grp.toastGap) : 0
+                            opacity: (shouldBeVisible && ready) ? 1.0 : 0.0
+                            visible: height > 0
+                            clip: isDismissing || !ready
 
-                            NotificationToast {
-                                id: toast
+                            Behavior on height {
+                                enabled: slot.isFresh || slot.isDismissing
+                                NumberAnimation { duration: Theme.verticalDuration; easing.type: Easing.OutQuint }
+                            }
+                            Behavior on opacity {
+                                enabled: slot.isFresh || slot.isDismissing
+                                NumberAnimation { duration: Theme.verticalDuration / 2; easing.type: Easing.OutCubic }
+                            }
+
+                            Loader {
+                                id: toastLoader
                                 width: parent.width
-                                notif: slot.notifData
-                                notifIndex: slot.index
-                                group: grp
+                                readonly property var slotRef: slot
+                                active: slot.inViewport
+                                sourceComponent: toastComponent
                             }
                         }
                     }

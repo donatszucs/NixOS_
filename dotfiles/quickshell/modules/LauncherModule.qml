@@ -63,14 +63,7 @@ ModuleButton {
     property var filteredApps: []
 
     function isSpecialActive(specName) {
-        if (specialWorkspaces && specialWorkspaces.activeSpecialWorkspaces) {
-            for (var mon in specialWorkspaces.activeSpecialWorkspaces) {
-                if (specialWorkspaces.activeSpecialWorkspaces[mon] === ("special:" + specName)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return SystemServices.isSpecialActive(specName);
     }
 
     radius: launcherModule.expanded ? Theme.cardRadius : (Theme.moduleEdgeRadius - 2)

@@ -9,6 +9,7 @@ import "../services"
 
 ExpandableModule {
     id: nowPlayingModule
+    property string screenName: ""
     collapsedBottomRightRadius: Theme.moduleEdgeRadius
     extraHovered: collapsedRowHover.hovered || collapsedTitleText.hovered
 
@@ -211,6 +212,15 @@ ExpandableModule {
     function doNext()       { SystemServices.doNext() }
     function doStop()       { SystemServices.doStop() }
 
+    readonly property bool spotifySpecialActive: SystemServices.isSpecialActive("spotify")
+    readonly property bool isSpotifyPlayer: {
+        var p = nowPlayingModule.currentPlayer
+        if (!p) return false
+        var id = ((p.identity || "") + " " + (p.desktopEntry || "") + " " + (p.dbusName || "")).toLowerCase()
+        return id.indexOf("spotify") !== -1
+    }
+    function toggleSpotify() { SystemServices.toggleSpecial("spotify", nowPlayingModule.screenName) }
+
     Component {
         id: artPlaceholder
         Rectangle {
@@ -353,7 +363,7 @@ ExpandableModule {
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 8
-                        anchors.rightMargin: 12
+                        anchors.rightMargin: nowPlayingModule.isSpotifyPlayer ? 8 : 12
                         spacing: 6
 
                         ModuleButton {
@@ -412,12 +422,29 @@ ExpandableModule {
                                 if (alb) return alb
                                 return nowPlayingModule.getPlayerName(nowPlayingModule.currentPlayer)
                             }
-                            textMaxWidth: 176
+                            textMaxWidth: Math.max(40, nowPlayingModule.cardWidth - (nowPlayingModule.isSpotifyPlayer ? 118 : 86))
                             fontFamily: Theme.font
                             pixelSize: Theme.fontSize - 1
                             textColor: Theme.textPrimary
                             opacity: 0.9
                             fontBold: false
+                        }
+
+                        ModuleButton {
+                            id: spotifyBtn
+                            variant: nowPlayingModule.spotifySpecialActive ? "light" : "dark"
+                            visible: nowPlayingModule.isSpotifyPlayer
+                            cursorShape: Qt.PointingHandCursor
+                            textFont: 16
+                            Layout.minimumWidth: 30
+                            Layout.preferredWidth: 30
+                            Layout.preferredHeight: 26
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: Theme.cardButtonRadius
+
+                            label: ""
+
+                            onClicked: nowPlayingModule.toggleSpotify()
                         }
                     }
                 ]

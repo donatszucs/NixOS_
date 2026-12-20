@@ -219,6 +219,7 @@ Scope {
             }
             NowPlayingModule {
                 Layout.alignment: Qt.AlignTop
+                screenName: screenScope.modelData.name
                 id: nowPlayingModule
             }
         }

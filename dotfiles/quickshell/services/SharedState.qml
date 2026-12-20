@@ -361,6 +361,7 @@ Item {
     }
 
     readonly property string pingSoundPath: Quickshell.env("HOME") + "/nixos-config/misc/ping.ogg"
+    property double _lastSoundAt: 0
 
     function playNotificationSound(notification) {
         if (!root.muted && root.notifVolume > 0) {
@@ -368,64 +369,47 @@ Item {
                 var suppress = notification.hints["suppress-sound"]
                 if (suppress === true || suppress === 1 || suppress === "true") return
             }
+            var now = Date.now()
+            if (now - root._lastSoundAt < 150) return
+            root._lastSoundAt = now
             Quickshell.execDetached(["pw-play", "--volume", String(root.notifVolume / 2), root.pingSoundPath])
         }
     }
 
-    // Notifications ordered newest first.
-    ListModel { id: orderedNotifications }
-    property alias notificationsModel: orderedNotifications
+    // Notifications ordered newest first in JS structures for O(1) lookup and O(N) grouping.
+    property var _notifications: []
+    property var _notifByKey: ({})
+    property var _notifMeta: ({})
+    property var _groupsByApp: ({})
+    property int totalNotificationCount: 0
+    property int dismissingCount: 0
 
     ListModel { id: appGroupsModel }
     property alias groupsModel: appGroupsModel
 
     signal notificationListChanged()
+    signal notificationAddedAtTop()
 
-    function groupKey(n) {
-        return (n && n.appName) ? n.appName : "Unknown"
-    }
-
-    function notifKey(n) {
-        return (n && n.id !== undefined && n.id !== null) ? "" + n.id : "" + n
-    }
-
-    function indexOfNotification(n) {
-        for (var i = 0; i < orderedNotifications.count; ++i) {
-            var d = orderedNotifications.get(i).notifData
-            if (d === n || (d && d.id !== undefined && d.id === n.id)) return i
-        }
-        return -1
-    }
-
-    function notificationsOf(appName) {
-        var list = []
-        for (var i = 0; i < orderedNotifications.count; ++i) {
-            var d = orderedNotifications.get(i).notifData
-            if (d && root.groupKey(d) === appName) list.push(d)
-        }
-        return list
-    }
+    function groupKey(n) { return (n && n.appName) ? n.appName : "Unknown" }
+    function notifKey(n) { return (n && n.id !== undefined && n.id !== null) ? "" + n.id : "" + n }
+    function _valueKey(v) { return typeof v === "string" ? v : root.notifKey(v) }
+    function notificationsOf(appName) { return root._groupsByApp[appName] || [] }
+    function getNotificationMeta(n) { return n ? (root._notifMeta[root.notifKey(n)] || null) : null }
+    function getAddedAt(n) { var m = root.getNotificationMeta(n); return m ? m.addedAt : 0 }
 
     // Reconcile ListModel using remove/move/insert only so delegates keep animations.
-    function sameModelValue(a, b) {
-        if (a === b) return true
-        return !!a && !!b && a.id !== undefined && b.id !== undefined && a.id === b.id
-    }
-
     function syncModel(model, role, values) {
+        var keep = {}
+        for (var k = 0; k < values.length; ++k) keep[root._valueKey(values[k])] = true
         for (var r = model.count - 1; r >= 0; --r) {
-            var cur = model.get(r)[role]
-            var keep = false
-            for (var k = 0; k < values.length; ++k) {
-                if (root.sameModelValue(cur, values[k])) { keep = true; break }
-            }
-            if (!keep) model.remove(r)
+            if (!keep[root._valueKey(model.get(r)[role])]) model.remove(r)
         }
         for (var t = 0; t < values.length; ++t) {
-            if (t < model.count && root.sameModelValue(model.get(t)[role], values[t])) continue
+            var wk = root._valueKey(values[t])
+            if (t < model.count && root._valueKey(model.get(t)[role]) === wk) continue
             var found = -1
             for (var j = t + 1; j < model.count; ++j) {
-                if (root.sameModelValue(model.get(j)[role], values[t])) { found = j; break }
+                if (root._valueKey(model.get(j)[role]) === wk) { found = j; break }
             }
             if (found >= 0) {
                 model.move(found, t, 1)
@@ -438,11 +422,20 @@ Item {
     }
 
     function syncGroups() {
+        var groups = {}
         var names = []
-        for (var i = 0; i < orderedNotifications.count; ++i) {
-            var k = root.groupKey(orderedNotifications.get(i).notifData)
-            if (names.indexOf(k) < 0) names.push(k)
+        var list = root._notifications
+        for (var i = 0; i < list.length; ++i) {
+            var d = list[i]
+            if (!d) continue
+            var k = root.groupKey(d)
+            if (!groups[k]) {
+                groups[k] = []
+                names.push(k)
+            }
+            groups[k].push(d)
         }
+        root._groupsByApp = groups
         root.syncModel(appGroupsModel, "appName", names)
         root.notificationListChanged()
     }
@@ -581,25 +574,44 @@ Item {
         onTriggered: {
             var now = Date.now()
             var remaining = {}
-            var toRemove = []
+            var remainingCount = 0
+            var toRemoveSet = {}
+            var hasRemovals = false
             for (var k in root.dismissingNotifs) {
                 var removeAt = root.dismissingNotifs[k]
                 if (now >= removeAt) {
-                    toRemove.push(k)
+                    toRemoveSet[k] = true
+                    hasRemovals = true
                 } else {
                     remaining[k] = removeAt
+                    remainingCount += 1
                 }
             }
-            if (toRemove.length > 0) {
-                root.dismissingNotifs = remaining
-                for (var i = orderedNotifications.count - 1; i >= 0; --i) {
-                    var d = orderedNotifications.get(i).notifData
-                    if (d && toRemove.indexOf(root.notifKey(d)) >= 0) {
-                        orderedNotifications.remove(i)
-                        if (d.dismiss) d.dismiss()
+            if (hasRemovals) {
+                var kept = []
+                var dismissedObjs = []
+                var list = root._notifications
+                for (var i = 0; i < list.length; ++i) {
+                    var d = list[i]
+                    var dk = root.notifKey(d)
+                    if (d && toRemoveSet[dk]) {
+                        delete root._notifByKey[dk]
+                        delete root._notifMeta[dk]
+                        dismissedObjs.push(d)
+                    } else if (d) {
+                        kept.push(d)
                     }
                 }
+                root._notifications = kept
+                root.totalNotificationCount = kept.length
+                root.dismissingNotifs = remaining
+                root.dismissingCount = remainingCount
                 root.syncGroups()
+
+                // Invoke dismiss after cleanup so closed callbacks exit in O(1).
+                for (var j = 0; j < dismissedObjs.length; ++j) {
+                    if (dismissedObjs[j].dismiss) dismissedObjs[j].dismiss()
+                }
             }
             root.scheduleNextDismiss()
         }
@@ -608,30 +620,72 @@ Item {
     function addNotification(n) {
         if (!n) return
         var k = root.notifKey(n)
+        var now = Date.now()
+        var prev = root._notifMeta[k]
+        root._notifMeta[k] = {
+            timestamp: Qt.formatDateTime(new Date(now), "HH:mm"),
+            addedAt: now,
+            cachedImage: (n.image && n.image !== "") ? n.image : (prev ? prev.cachedImage : "")
+        }
         if (root.dismissingNotifs[k] !== undefined) {
             var copy = Object.assign({}, root.dismissingNotifs)
             delete copy[k]
             root.dismissingNotifs = copy
+            root.dismissingCount = Math.max(0, root.dismissingCount - 1)
             root.scheduleNextDismiss()
         }
-        var i = root.indexOfNotification(n)
-        if (i < 0) orderedNotifications.insert(0, { "notifData": n })
-        else if (i > 0) orderedNotifications.move(i, 0, 1)
+        if (root._notifByKey[k] === undefined) {
+            root._notifByKey[k] = n
+            root._notifications.unshift(n)
+            root.totalNotificationCount = root._notifications.length
+            root.notificationAddedAtTop()
+        } else {
+            var i = root._notifications.indexOf(n)
+            if (i < 0) {
+                for (var j = 0; j < root._notifications.length; ++j) {
+                    if (root.notifKey(root._notifications[j]) === k) { i = j; root._notifications[j] = n; root._notifByKey[k] = n; break }
+                }
+            }
+            if (i > 0) {
+                root._notifications.splice(i, 1)
+                root._notifications.unshift(n)
+                root.notificationAddedAtTop()
+            }
+        }
         root.syncGroups()
     }
 
     function removeNotification(n) {
         if (!n) return
-        root.dismissActiveToast(n)
         var k = root.notifKey(n)
+        if (root._notifByKey[k] === undefined) {
+            if (root.activeToasts[k] !== undefined) root.dismissActiveToast(n)
+            if (root.dismissingNotifs[k] !== undefined) {
+                var dc = Object.assign({}, root.dismissingNotifs)
+                delete dc[k]
+                root.dismissingNotifs = dc
+                root.dismissingCount = Math.max(0, root.dismissingCount - 1)
+                root.scheduleNextDismiss()
+            }
+            return
+        }
+        if (root.activeToasts[k] !== undefined) root.dismissActiveToast(n)
         if (root.dismissingNotifs[k] !== undefined) {
             var copy = Object.assign({}, root.dismissingNotifs)
             delete copy[k]
             root.dismissingNotifs = copy
+            root.dismissingCount = Math.max(0, root.dismissingCount - 1)
             root.scheduleNextDismiss()
         }
-        var i = root.indexOfNotification(n)
-        if (i >= 0) orderedNotifications.remove(i)
+        delete root._notifByKey[k]
+        delete root._notifMeta[k]
+        for (var i = 0; i < root._notifications.length; ++i) {
+            if (root.notifKey(root._notifications[i]) === k) {
+                root._notifications.splice(i, 1)
+                break
+            }
+        }
+        root.totalNotificationCount = root._notifications.length
         root.syncGroups()
     }
 
@@ -643,21 +697,39 @@ Item {
         var copy = Object.assign({}, root.dismissingNotifs)
         copy[k] = Date.now() + Theme.verticalDuration
         root.dismissingNotifs = copy
+        root.dismissingCount += 1
         root.scheduleNextDismiss()
     }
 
     function dismissGroup(appName) {
         var list = root.notificationsOf(appName)
         if (list.length === 0) return
-        var copy = Object.assign({}, root.dismissingNotifs)
+        var toastCopy = null
+        var dismissCopy = null
+        var added = 0
         var exp = Date.now() + Theme.verticalDuration
-        for (var k = 0; k < list.length; ++k) {
-            var n = list[k]
-            root.dismissActiveToast(n)
-            copy[root.notifKey(n)] = exp
+        for (var i = 0; i < list.length; ++i) {
+            var n = list[i]
+            var k = root.notifKey(n)
+            if (root.activeToasts[k] !== undefined) {
+                if (!toastCopy) toastCopy = Object.assign({}, root.activeToasts)
+                delete toastCopy[k]
+            }
+            if (root.dismissingNotifs[k] === undefined) {
+                if (!dismissCopy) dismissCopy = Object.assign({}, root.dismissingNotifs)
+                dismissCopy[k] = exp
+                added += 1
+            }
         }
-        root.dismissingNotifs = copy
-        root.scheduleNextDismiss()
+        if (toastCopy) {
+            root.activeToasts = toastCopy
+            root.scheduleNextToastExpiry()
+        }
+        if (dismissCopy) {
+            root.dismissingNotifs = dismissCopy
+            root.dismissingCount += added
+            root.scheduleNextDismiss()
+        }
     }
 
     Connections {
@@ -678,7 +750,7 @@ Item {
         imageSupported: true
         persistenceSupported: true
         onNotification: notification => {
-            var alreadyTracked = root.indexOfNotification(notification) >= 0
+            var alreadyTracked = root._notifByKey[root.notifKey(notification)] !== undefined
             notification.tracked = true
             root.addNotification(notification)
             root.markToastActive(notification)
