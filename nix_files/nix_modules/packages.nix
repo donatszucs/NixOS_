@@ -134,6 +134,7 @@
     pkgs.vesktop
     discord
     qalculate-gtk
+    fd
     texliveSmall
     teams-for-linux
     heroic

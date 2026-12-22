@@ -70,6 +70,8 @@
             cliphist
             wtype
             wvkbd
+            fd
+            xdg-utils
 
             ffmpeg
             bluez
