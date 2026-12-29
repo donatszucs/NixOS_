@@ -17,6 +17,7 @@ Item {
     property string text: ""
     property string subtext: ""
     property real   subtextOpacity: 0.6
+    property bool   subtextOnlyWhenLit: false
     property string trailingIcon: ""
 
     property alias  iconContent: iconSlot.data
@@ -72,6 +73,7 @@ Item {
     readonly property color iconColor: (baySolid || (fillOnHover && pressed)) ? accentText : restIconColor
     readonly property color primaryTextColor: lit ? Qt.lighter(Theme.textPrimary, 1.08) : Theme.textPrimary
     readonly property real  trailingWidth: trailingSlot.visible ? trailingSlot.implicitWidth : 0
+    readonly property bool  showSubtext: root.subtext !== "" && (!root.subtextOnlyWhenLit || root.lit)
 
     signal clicked()
     signal entered()
@@ -336,7 +338,7 @@ Item {
             visible: !bodySlot.visible
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
-            spacing: 2
+            spacing: 0
 
             Text {
                 visible: root.text !== ""
@@ -350,16 +352,36 @@ Item {
                 Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
             }
 
-            Text {
-                visible: root.subtext !== ""
+            Item {
+                id: subtextSlot
+                readonly property real topGap: root.text !== "" ? 2 : 0
+                property real revealHeight: root.showSubtext ? (subtextLabel.implicitHeight + topGap) : 0
+                Behavior on revealHeight {
+                    enabled: root.subtextOnlyWhenLit
+                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                }
+
+                visible: root.subtext !== "" && (!root.subtextOnlyWhenLit || revealHeight > 0.1 || root.showSubtext)
+                clip: true
                 Layout.fillWidth: true
-                text: root.subtext
-                color: root.primaryTextColor
-                opacity: root.lit ? Math.min(1.0, root.subtextOpacity + 0.15) : root.subtextOpacity
-                font.family: Theme.font
-                font.pixelSize: Math.round(Theme.fontSize * 0.75)
-                elide: Text.ElideRight
-                Behavior on opacity { NumberAnimation { duration: 150 } }
+                Layout.minimumHeight: 0
+                Layout.preferredHeight: revealHeight
+                Layout.maximumHeight: revealHeight
+
+                Text {
+                    id: subtextLabel
+                    y: subtextSlot.topGap
+                    width: parent.width
+                    text: root.subtext
+                    color: root.primaryTextColor
+                    opacity: root.showSubtext
+                        ? (root.lit ? Math.min(1.0, root.subtextOpacity + 0.15) : root.subtextOpacity)
+                        : 0.0
+                    font.family: Theme.font
+                    font.pixelSize: Math.round(Theme.fontSize * 0.75)
+                    elide: Text.ElideRight
+                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                }
             }
         }
 

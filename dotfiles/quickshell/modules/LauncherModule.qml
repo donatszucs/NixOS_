@@ -505,7 +505,7 @@ ModuleButton {
                 '  fi',
                 'fi',
                 'if command -v fd >/dev/null 2>&1; then',
-                '  fd --color never --max-results 25 --max-depth 6 -- "$pat" "$search_dir" 2>/dev/null',
+                '  fd --color never --hidden --max-results 25 --max-depth 6 -E .git -E .cache -E node_modules -E target -E Cache -E "Code Cache" -E GPUCache -E CachedData -E ".steam_compatdata*" -E .local/share/Trash -- "$pat" "$search_dir" 2>/dev/null',
                 'elif [ -n "$pat" ]; then',
                 '  find "$search_dir" -mindepth 1 -maxdepth 4 \\( -name .git -o -name node_modules -o -name .cache -o -name target \\) -prune -o -iname "*$pat*" -print 2>/dev/null | head -n 25',
                 'else',
@@ -872,6 +872,7 @@ ModuleButton {
                         hoverEnabled: false
                         text: modelData.title
                         subtext: modelData.subtitle || ""
+                        subtextOnlyWhenLit: modelData.kind === "app"
                         trailingIcon: modelData.trailingIcon || ""
 
                         iconContent: Item {
