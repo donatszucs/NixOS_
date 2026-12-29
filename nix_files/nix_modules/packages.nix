@@ -139,6 +139,7 @@
     teams-for-linux
     heroic
     protontricks
+    amethyst-mod-manager
     onlyoffice-desktopeditors
     # szeretlek eszter
 
