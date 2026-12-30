@@ -248,7 +248,7 @@ ExpandableModule {
         animateProgress: true
         animationDuration: 350
         animationEasing: Easing.Linear
-        accentColor: Theme.palettePaper
+        accentColor: Theme.paletteAccent
         coreOpacity: 1.0
         glowOpacity: 0.38
         trimTrack: true

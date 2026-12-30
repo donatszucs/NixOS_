@@ -107,7 +107,7 @@
     nixfmt
     nvd # Nix/NixOS package version diff tool
     clinfo # OpenCL device diagnostic tool
-    # Double Commander file manager (wrapped with Qt5 Kvantum dark theme)
+    # Wrap Double Commander with Qt5 qt5ct and Breeze plugins.
     (symlinkJoin {
       name = "doublecmd-wrapped";
       paths = [ doublecmd ];
@@ -116,8 +116,8 @@
         rm -rf $out/bin
         mkdir -p $out/bin
         makeWrapper ${doublecmd}/bin/doublecmd $out/bin/doublecmd \
-          --prefix QT_PLUGIN_PATH : "${libsForQt5.qtstyleplugin-kvantum}/${qt5.qtbase.qtPluginPrefix}" \
-          --set QT_STYLE_OVERRIDE kvantum
+          --prefix QT_PLUGIN_PATH : "${libsForQt5.qt5ct}/${qt5.qtbase.qtPluginPrefix}:${kdePackages.breeze.qt5}/${qt5.qtbase.qtPluginPrefix}" \
+          --set QT_QPA_PLATFORMTHEME qt5ct
       '';
     })
     meld # GUI diff and merge tool
@@ -185,7 +185,6 @@
     # -- System Utilities --
     kdePackages.plasma-browser-integration
     kdePackages.qtimageformats # Enables WebP support for Quickshell QML
-    kdePackages.breeze # Provides BreezeDark.colors so KDE Connect and Qt apps render dark mode
     kdePackages.qtdeclarative
   ];
 

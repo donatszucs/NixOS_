@@ -152,7 +152,7 @@ ExpandableModule {
                         y: colorWheel.height / 2 + Math.sin(rad) * dist - height / 2
                         color: Qt.rgba(1, 1, 1, 0.9)
                         border.width: 2
-                        border.color: "#2a202f"
+                        border.color: Theme.paletteInk
                     }
 
                     MouseArea {

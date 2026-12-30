@@ -488,7 +488,7 @@ ExpandableModule {
                                         color: Theme.textDark
                                         font.family: Theme.font
                                         font.pixelSize: Theme.fontSize - 3
-                                        font.bold: modelData.day === "Today" || carousel.currentIndex === index
+                                        font.bold: true
                                         Layout.alignment: Qt.AlignHCenter
                                     }
                                     Text {

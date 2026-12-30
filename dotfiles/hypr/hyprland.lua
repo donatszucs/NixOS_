@@ -9,6 +9,19 @@ local fileManager = "doublecmd"
 local menu = "quickshell ipc call launcher toggle"
 local mainMod = "SUPER"
 
+local home = (os and os.getenv and os.getenv("HOME")) or "/home/doni"
+local ok, theme = pcall(require, home .. "/.config/theme/hyprland.lua")
+if not ok or type(theme) ~= "table" then
+    ok, theme = pcall(dofile, home .. "/.config/theme/hyprland.lua")
+end
+if not ok or type(theme) ~= "table" then
+    theme = {
+        active_border = { "rgba(d4b9ffee)", "rgba(33b1ffee)" },
+        inactive_border = "rgba(393939aa)",
+        shadow = "rgba(0e0e0eee)",
+    }
+end
+
 -- ==========================================
 -- MONITORS
 -- ==========================================
@@ -31,12 +44,9 @@ hl.monitor({
 -- ==========================================
 -- ENVIRONMENT VARIABLES
 -- ==========================================
-hl.env("GTK_THEME", "catppuccin-mocha-mauve-standard+normal:dark")
 hl.env("COLOR_SCHEME", "prefer-dark")
 hl.env("QT_SCALE_FACTOR_ROUNDING_POLICY", "Round")
-
--- Qt Theme Overrides
-hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
+hl.env("QT_QPA_PLATFORMTHEME", "qt5ct")
 
 -- ==========================================
 -- AUTOSTART
@@ -55,10 +65,11 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("~/.config/quickshell/scripts/WallpaperSetup/init-hyprpaper.sh &")
     
     -- GTK, KDE and Cursor Theming
-    hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'catppuccin-mocha-mauve-standard+normal'")
+    hl.exec_cmd("gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark'")
+    hl.exec_cmd("gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark'")
     hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'")
     hl.exec_cmd("hyprctl setcursor Bibata-Modern-Ice 24")
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP QT_QPA_PLATFORMTHEME QT_STYLE_OVERRIDE")
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP QT_QPA_PLATFORMTHEME QT_PLUGIN_PATH")
     
     -- Cliphist Daemons
     hl.exec_cmd("wl-paste --type text --watch cliphist store &")
@@ -74,10 +85,10 @@ hl.config({
         gaps_out = 5,
         border_size = 3,
         ["col.active_border"] = {
-            colors = { "rgba(cba6f7ee)", "rgba(89b4faee)" },
+            colors = theme.active_border,
             angle = 45
         },
-        ["col.inactive_border"] = "rgba(595959aa)",
+        ["col.inactive_border"] = theme.inactive_border,
         resize_on_border = true,
         allow_tearing = false,
         layout = "dwindle"
@@ -91,7 +102,7 @@ hl.config({
             enabled = true,
             range = 4,
             render_power = 3,
-            color = "rgba(1a1a1aee)"
+            color = theme.shadow
         },
         blur = {
             enabled = true,

@@ -127,7 +127,7 @@ ExpandableModule {
                                         Layout.fillWidth: true
                                         fontFamily: Theme.font
                                         pixelSize: Theme.fontSize
-                                        fontBold: isSinkActive
+                                        fontBold: true
                                         textColor: sinkBtn.primaryTextColor
                                         forceHovered: sinkBtn.hovered
                                     }
@@ -240,7 +240,7 @@ ExpandableModule {
                                     Layout.fillWidth: true
                                     fontFamily: Theme.font
                                     pixelSize: Theme.fontSize
-                                    fontBold: isSourceActive
+                                    fontBold: true
                                     textColor: sourceBtn.primaryTextColor
                                     forceHovered: sourceBtn.hovered
                                 }

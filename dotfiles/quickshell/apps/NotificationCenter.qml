@@ -356,7 +356,7 @@ Item {
                                     value: SharedState.notifVolume
                                     showText: true
                                     text: SharedState.muted ? "Muted" : Math.round(SharedState.notifVolume * 100) + "%"
-                                    textColor: SharedState.muted ? Theme.statusRed : Theme.textPrimary
+                                    textColor: Theme.textPrimary
                                     onValueChanged: {
                                         SharedState.notifVolume = value
                                         if (value > 0 && SharedState.muted) {
@@ -829,7 +829,7 @@ Item {
                 active: toastRow.hasInlineReply
                 visible: active
                 sourceComponent: ModuleButton {
-                    variant: "neutral"
+                    variant: replyInput.activeFocus ? "dark" : "neutral"
                     noHoverColorChange: true
                     radius: Theme.moduleEdgeRadius / 2
                     cursorShape: Qt.PointingHandCursor

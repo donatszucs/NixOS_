@@ -1,28 +1,66 @@
 pragma Singleton
 import QtQuick
+import Quickshell
+import Quickshell.Io
 
 QtObject {
     id: theme
-    readonly property color palettePaper:        '#e4bff7'
-    readonly property color paletteInk:          '#222222'
+
+    property color _paper:  '#d7e0e2e7'
+    property color _ink:    '#161616'
+    property color _accent: '#d4b9ff'
+    property color _green:  "#42be65"
+    property color _red:    "#ee5396"
+    property color _blue:   "#33b1ff"
+    property color _yellow: "#ffe97b"
+
+    // QtObject has no default property, so declare FileView as a named property.
+    readonly property FileView _themeFile: FileView {
+        path: Quickshell.env("HOME") + "/.config/theme/colors.json"
+        blockLoading: false
+        watchChanges: true
+        onLoaded: theme._applyThemeFile()
+        onFileChanged: reload()
+        onTextChanged: theme._applyThemeFile()
+    }
+
+    function _applyThemeFile() {
+        var text = theme._themeFile.text()
+        if (!text || text.trim() === "") return
+        try {
+            var data = JSON.parse(text)
+            if (typeof data.paper === "string")  theme._paper = data.paper
+            if (typeof data.ink === "string")    theme._ink = data.ink
+            if (typeof data.accent === "string") theme._accent = data.accent
+            if (typeof data.green === "string")  theme._green = data.green
+            if (typeof data.red === "string")    theme._red = data.red
+            if (typeof data.blue === "string")   theme._blue = data.blue
+            if (typeof data.yellow === "string") theme._yellow = data.yellow
+        } catch (e) {
+        }
+    }
+
+    readonly property color palettePaper:        theme._paper
+    readonly property color paletteInk:          theme._ink
+    readonly property color paletteAccent:       theme._accent
 
     readonly property color textPrimary:  palettePaper
     readonly property color textDark:     paletteInk
-    readonly property color statusGreen:   "#a0e0a0"
-    readonly property color statusRed:     "#e09090"
-    readonly property color statusBlue:      "#80b0ff"
-    readonly property color statusYellow:    "#e0d080"
+    readonly property color statusGreen:   theme._green
+    readonly property color statusRed:     theme._red
+    readonly property color statusBlue:      theme._blue
+    readonly property color statusYellow:    theme._yellow
     readonly property color statusDisabled:     Qt.rgba(palettePaper.r * 0.7, palettePaper.g * 0.7, palettePaper.b * 0.7, 0.7)
 
     readonly property color divider:        Qt.rgba(1,1,1,0.12)
-    readonly property color cardBorder:     Qt.rgba(palettePaper.r, palettePaper.g, palettePaper.b, 0.22)
+    readonly property color cardBorder:     Qt.rgba(paletteAccent.r, paletteAccent.g, paletteAccent.b, 0.24)
 
     // Elements derive interactive colors from palette tokens without checking variant names.
     readonly property QtObject dark: QtObject {
         readonly property color base:   theme.paletteInk
         readonly property color text:   theme.palettePaper
         readonly property color border: Qt.rgba(base.r, base.g, base.b, 0.7)
-        readonly property color pill:   Qt.darker(theme.palettePaper, 2.0)
+        readonly property color pill:   Qt.darker(theme.paletteAccent, 1.9)
     }
 
     readonly property QtObject neutral: QtObject {
@@ -33,15 +71,15 @@ QtObject {
     }
 
     readonly property QtObject light: QtObject {
-        readonly property color base:   theme.palettePaper
+        readonly property color base:   theme.paletteAccent
         readonly property color text:   theme.paletteInk
         readonly property color border: Qt.rgba(base.r, base.g, base.b, 0.8)
         readonly property color pill:   base
     }
 
     readonly property QtObject red: QtObject {
-        readonly property color base:   "#e17580"
-        readonly property color text:   "#2a202f"
+        readonly property color base:   theme.statusRed
+        readonly property color text:   theme.paletteInk
         readonly property color border: Qt.darker(theme.statusRed, 1.2)
         readonly property color pill:   Qt.darker(base, 1.4)
     }
