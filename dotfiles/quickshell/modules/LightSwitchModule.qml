@@ -1,12 +1,14 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
+import QtQuick.Effects
 
 import "../elements"
 import "../services"
 
 ExpandableModule {
     id: root
-    cardWidth: 210
+    cardWidth: 240
 
     pillPercent: bodyExpanded ? 0 : (SharedState.lightAvailable && SharedState.lightActive ? SharedState.lightBrightness : 0)
     pillText: {
@@ -42,167 +44,327 @@ ExpandableModule {
             spacing: Theme.cardMargin
 
             BaseCard {
-            id: brightnessCard
-            Layout.fillWidth: true
-            implicitHeight: headerBar.height + brightContent.implicitHeight + Theme.cardPadding * 2
-            headerTitle: "Brightness"
+                id: whiteCard
+                Layout.fillWidth: true
+                implicitHeight: headerBar.height + whiteContent.implicitHeight + Theme.cardPadding * 2
+                headerTitle: "White"
 
-            headerControls: [
-
-                ModuleButton {
-                    id: lightSwitchButton
-                    variant: SharedState.lightActive ? "light" : "neutral"
-                    label: root.pillText
-                    textFont: Theme.fontSize - 3
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: SharedState.toggleLight()
-                    implicitHeight: 26
-                    radius: Theme.cardButtonRadius
-                    border.width: 2
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.rightMargin: 2
-                }
-            ]
-
-            RowLayout {
-                id: brightContent
-                anchors {
-                    top: brightnessCard.headerBar.bottom
-                    left: parent.left
-                    right: parent.right
-                    margins: Theme.cardPadding
-                }
-                spacing: 10
-
-                StyledSlider {
-                    id: brightSlider
-                    Layout.fillWidth: true
-                    sliderHeight: 28
-                    radius: Theme.cardItemRadius
-                    from: 1
-                    to: 100
-                    value: SharedState.lightBrightness
-                    onMoved: {
-                        if (!SharedState.lightActive) {
-                            SharedState.lightActive = true
-                            SharedState.lightVariant = "dark"
+                headerControls: [
+                    HeaderButton {
+                        id: resetButton
+                        icon: "󰜉"
+                        iconSize: Theme.fontSize + 2
+                        onClicked: {
+                            colorDebounceTimer.stop()
+                            SharedState.setLightWhite()
                         }
-                        SharedState.setLightBrightness(Math.round(value))
+                    },
+
+                    ModuleButton {
+                        id: lightSwitchButton
+                        variant: SharedState.lightActive ? "light" : "neutral"
+                        label: !SharedState.lightAvailable ? "Offline" : (SharedState.lightActive ? "On 󱩒" : "Off 󱩎")
+                        textFont: Theme.fontSize - 3
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: SharedState.toggleLight()
+                        implicitHeight: 26
+                        radius: Theme.cardButtonRadius
+                        border.width: 2
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.rightMargin: 2
+
+                        Behavior on implicitWidth {
+                            NumberAnimation { duration: Theme.horizontalDuration / 2 }
+                        }
                     }
-                    Layout.alignment: Qt.AlignVCenter
+                ]
+
+                ColumnLayout {
+                    id: whiteContent
+                    anchors {
+                        top: whiteCard.headerBar.bottom
+                        left: parent.left
+                        right: parent.right
+                        margins: Theme.cardPadding
+                    }
+                    spacing: 10
+
+                    StyledSlider {
+                        id: brightSlider
+                        Layout.fillWidth: true
+                        sliderHeight: 28
+                        radius: Theme.cardItemRadius
+                        from: 1
+                        to: 100
+                        scrollStep: 5
+                        showText: true
+                        text: "󰃠 " + SharedState.lightBrightness + "%"
+                        onMoved: SharedState.setLightBrightness(Math.round(value))
+                        Layout.alignment: Qt.AlignVCenter
+
+                        Binding {
+                            target: brightSlider
+                            property: "value"
+                            value: SharedState.lightBrightness
+                            when: !brightSlider.pressed
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Slider {
+                            id: tempSlider
+                            Layout.fillWidth: true
+                            implicitHeight: 28
+                            padding: 0
+                            from: 2500
+                            to: 6500
+                            stepSize: 50
+
+                            Binding {
+                                target: tempSlider
+                                property: "value"
+                                value: SharedState.lightColorTemp
+                                when: !tempSlider.pressed
+                            }
+
+                            HoverHandler {
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            WheelHandler {
+                                target: tempSlider
+                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                onWheel: (event) => {
+                                    if (event.angleDelta.y === 0) return
+                                    var dir = event.angleDelta.y > 0 ? 1 : -1
+                                    var next = Math.max(2500, Math.min(6500, SharedState.lightColorTemp + dir * 200))
+                                    colorDebounceTimer.stop()
+                                    SharedState.setLightColorTemp(next)
+                                    event.accepted = true
+                                }
+                            }
+
+                            onMoved: {
+                                colorDebounceTimer.stop()
+                                SharedState.setLightColorTemp(Math.round(value))
+                            }
+
+                            onPressedChanged: {
+                                // Apply temp mode even when clicking at the slider's current Kelvin value.
+                                if (!pressed && SharedState.lightIsColorMode) {
+                                    colorDebounceTimer.stop()
+                                    SharedState.setLightColorTemp(Math.round(value))
+                                }
+                            }
+
+                            background: Rectangle {
+                                implicitHeight: 28
+                                radius: Theme.cardItemRadius
+                                border.width: 2
+                                border.color: Theme.palette("neutral").border
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0.0; color: "#ff9e3d" }
+                                    GradientStop { position: 0.375; color: "#fff4e0" }
+                                    GradientStop { position: 0.65; color: "#f5f8ff" }
+                                    GradientStop { position: 1.0; color: "#b8dcff" }
+                                }
+
+                                Rectangle {
+                                    width: 10
+                                    height: parent.height - 6
+                                    radius: 5
+                                    y: 3
+                                    x: 3 + tempSlider.visualPosition * (parent.width - width - 6)
+                                    color: "white"
+                                    border.width: 2
+                                    border.color: Theme.paletteInk
+                                    opacity: SharedState.lightIsColorMode ? 0.45 : 1.0
+
+                                    Behavior on opacity {
+                                        NumberAnimation { duration: Theme.horizontalDuration }
+                                    }
+                                }
+                            }
+
+                            handle: Rectangle {
+                                color: "transparent"
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 4
+                            Layout.rightMargin: 4
+                            Layout.topMargin: 2
+
+                            Text {
+                                text: "Warm"
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSize - 4
+                                color: Theme.textPrimary
+                                opacity: 0.65
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: SharedState.lightColorTemp + "K"
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSize - 3
+                                font.bold: true
+                                color: Theme.textPrimary
+                                opacity: SharedState.lightIsColorMode ? 0.45 : 0.95
+                            }
+
+                            Text {
+                                text: "Cool"
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSize - 4
+                                color: Theme.textPrimary
+                                opacity: 0.65
+                            }
+                        }
+                    }
                 }
             }
-        }
 
-        BaseCard {
-            id: colorCard
-            Layout.fillWidth: true
-            implicitHeight: 140
+            BaseCard {
+                id: colorCard
+                Layout.fillWidth: true
+                implicitHeight: headerBar.height + 150
+                headerTitle: "Color"
 
-            Item {
-                id: colorWheelArea
-                width: 130
-                height: 130
-                anchors.left: parent.left
-                anchors.leftMargin: 20
-                anchors.verticalCenter: parent.verticalCenter
+                headerControls: [
+                    Rectangle {
+                        width: 18
+                        height: 18
+                        radius: 9
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.rightMargin: 6
+                        color: SharedState.lightIsColorMode
+                            ? Qt.hsva(SharedState.lightHue / 360.0, SharedState.lightSaturation / 100.0, 1.0, 1.0)
+                            : "transparent"
+                        border.width: 2
+                        border.color: SharedState.lightIsColorMode
+                            ? Theme.paletteInk
+                            : Theme.palette("neutral").border
+                    }
+                ]
 
-                Canvas {
-                    id: colorWheel
-                    width: 130
-                    height: 130
-                    anchors.centerIn: parent
+                Item {
+                    id: colorPickerArea
+                    z: 10
+                    clip: true
+                    anchors {
+                        top: colorCard.headerBar.bottom
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
+                    }
 
-                    Component.onCompleted: requestPaint()
+                    // Soft SDF alpha mask matching NowPlayingModule thumbnail fade.
+                    Item {
+                        id: colorPickerMask
+                        anchors.fill: colorPickerGradient
+                        visible: false
+                        layer.enabled: width > 0 && height > 0
+                        layer.smooth: true
 
-                    onPaint: {
-                        var ctx = getContext("2d")
-                        ctx.clearRect(0, 0, width, height)
+                        RectangularShadow {
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            radius: Theme.cardRadius - 2
+                            blur: 10
+                            spread: 0
+                            color: "white"
+                        }
+                    }
 
-                        var cx = width  / 2
-                        var cy = height / 2
-                        var r  = Math.min(cx, cy) - 2
+                    Item {
+                        id: colorPickerGradient
+                        anchors.fill: parent
+                        layer.enabled: width > 0 && height > 0
+                        layer.smooth: true
+                        layer.effect: MultiEffect {
+                            maskEnabled: true
+                            maskSource: colorPickerMask
+                            maskThresholdMin: 0.52
+                            maskSpreadAtMin: 0.96
+                        }
 
-                        var step = 2
-                        for (var a = 0; a < 360; a += step) {
-                            var startRad = a * Math.PI / 180
-                            var endRad   = (a + step + 0.5) * Math.PI / 180
+                        Rectangle {
+                            anchors.fill: parent
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0 / 6.0; color: "#ff0000" }
+                                GradientStop { position: 1.0 / 6.0; color: "#ffff00" }
+                                GradientStop { position: 2.0 / 6.0; color: "#00ff00" }
+                                GradientStop { position: 3.0 / 6.0; color: "#00ffff" }
+                                GradientStop { position: 4.0 / 6.0; color: "#0000ff" }
+                                GradientStop { position: 5.0 / 6.0; color: "#ff00ff" }
+                                GradientStop { position: 6.0 / 6.0; color: "#ff0000" }
+                            }
+                        }
 
-                            ctx.beginPath()
-                            ctx.moveTo(cx, cy)
-                            ctx.arc(cx, cy, r, startRad, endRad)
-                            ctx.closePath()
-
-                            var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
-                            grad.addColorStop(0, "white")
-                            grad.addColorStop(1, "hsl(" + a + ", 100%, 50%)")
-                            ctx.fillStyle = grad
-                            ctx.fill()
+                        Rectangle {
+                            anchors.fill: parent
+                            gradient: Gradient {
+                                orientation: Gradient.Vertical
+                                GradientStop { position: 0.0; color: "transparent" }
+                                GradientStop { position: 1.0; color: "#ffffff" }
+                            }
                         }
                     }
 
                     Rectangle {
-                        readonly property real r: Math.min(colorWheel.width, colorWheel.height) / 2 - 2
-                        readonly property real rad: SharedState.lightHue * Math.PI / 180
-                        readonly property real dist: (SharedState.lightSaturation / 100) * r
-                        width: 10
-                        height: 10
-                        radius: 5
-                        x: colorWheel.width / 2 + Math.cos(rad) * dist - width / 2
-                        y: colorWheel.height / 2 + Math.sin(rad) * dist - height / 2
-                        color: Qt.rgba(1, 1, 1, 0.9)
+                        width: 14
+                        height: 14
+                        radius: 7
+                        x: Math.max(4, Math.min(colorPickerArea.width - width - 4, (SharedState.lightHue / 360.0) * colorPickerArea.width - width / 2))
+                        y: Math.max(4, Math.min(colorPickerArea.height - height - 4, (1.0 - SharedState.lightSaturation / 100.0) * colorPickerArea.height - height / 2))
+                        color: "transparent"
                         border.width: 2
                         border.color: Theme.paletteInk
+                        opacity: SharedState.lightIsColorMode ? 1.0 : 0.45
+
+                        Behavior on opacity {
+                            NumberAnimation { duration: Theme.horizontalDuration }
+                        }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 10
+                            height: 10
+                            radius: 5
+                            color: Qt.hsva(SharedState.lightHue / 360.0, SharedState.lightSaturation / 100.0, 1.0, 1.0)
+                            border.width: 2
+                            border.color: "white"
+                        }
                     }
 
                     MouseArea {
                         anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
                         propagateComposedEvents: false
 
                         function pickAt(mx, my) {
-                            var cx   = colorWheel.width  / 2
-                            var cy   = colorWheel.height / 2
-                            var r    = Math.min(cx, cy) - 2
-                            var dx   = mx - cx
-                            var dy   = my - cy
-                            var dist = Math.sqrt(dx * dx + dy * dy)
-                            if (dist <= r) {
-                                var hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360
-                                var sat = Math.min(dist / r, 1.0) * 100
-                                SharedState.lightHue = Math.round(hue)
-                                SharedState.lightSaturation = Math.round(sat)
-                                colorDebounceTimer.restart()
-                            }
+                            var nx = Math.max(0, Math.min(1, mx / Math.max(1, width)))
+                            var ny = Math.max(0, Math.min(1, my / Math.max(1, height)))
+                            SharedState.lightHue = Math.round(nx * 360)
+                            SharedState.lightSaturation = Math.round((1.0 - ny) * 100)
+                            SharedState.lightIsColorMode = SharedState.lightSaturation > 0
+                            colorDebounceTimer.restart()
                         }
 
-                        onClicked:         mouse => pickAt(mouse.x, mouse.y)
+                        onPressed: mouse => pickAt(mouse.x, mouse.y)
                         onPositionChanged: mouse => { if (pressed) pickAt(mouse.x, mouse.y) }
                     }
                 }
             }
-
-            ModuleButton {
-                id: resetButton
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.cardPadding
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.topMargin: Theme.cardPadding
-                anchors.bottomMargin: Theme.cardPadding
-                width: 36
-
-                radius: Theme.cardItemRadius
-                variant: "light"
-                border.width: 2
-                cursorShape: Qt.PointingHandCursor
-                label: "R\nE\nS\nE\nT"
-
-                onClicked: {
-                    colorDebounceTimer.stop()
-                    SharedState.setLightWhite()
-                }
-            }
-        }
         }
     }
 

@@ -13,6 +13,7 @@ pub enum LightCommand {
     SetBrightness(u8, oneshot::Sender<Result<(), String>>),
     StepBrightness(i16, oneshot::Sender<Result<(), String>>),
     SetColor(u16, u8, oneshot::Sender<Result<(), String>>),
+    SetTemp(u16, oneshot::Sender<Result<(), String>>),
     White(oneshot::Sender<Result<(), String>>),
     Refresh(oneshot::Sender<Result<(), String>>),
 }
@@ -86,12 +87,16 @@ fn parse_command(line: &str) -> io::Result<(LightCommand, oneshot::Receiver<Resu
             let s = parse_bounded(sat, 0, 100, "saturation")? as u8;
             LightCommand::SetColor(h, s, tx)
         }
+        ["temp", val] | ["white", val] => {
+            let k = parse_bounded(val, 2500, 6500, "color_temp")? as u16;
+            LightCommand::SetTemp(k, tx)
+        }
         ["white"] => LightCommand::White(tx),
         ["refresh"] | ["poll"] => LightCommand::Refresh(tx),
         _ => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "commands: on, off, set <0-100>, step <-100..100>, color <0-360> <0-100>, white, refresh",
+                "commands: on, off, set <0-100>, step <-100..100>, color <0-360> <0-100>, temp <2500-6500>, white, refresh",
             ));
         }
     };
@@ -120,4 +125,19 @@ pub async fn send_command(socket_path: &str, command: &str) -> io::Result<String
     let mut response = String::new();
     BufReader::new(stream).read_line(&mut response).await?;
     Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_temp_and_white_commands() {
+        assert!(matches!(parse_command("temp 2500").unwrap().0, LightCommand::SetTemp(2500, _)));
+        assert!(matches!(parse_command("temp 6500").unwrap().0, LightCommand::SetTemp(6500, _)));
+        assert!(matches!(parse_command("white").unwrap().0, LightCommand::White(_)));
+        assert!(matches!(parse_command("white 3200").unwrap().0, LightCommand::SetTemp(3200, _)));
+        assert!(parse_command("temp 2499").is_err());
+        assert!(parse_command("temp 6501").is_err());
+    }
 }

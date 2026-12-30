@@ -12,6 +12,7 @@ pub enum LightAction {
     Off,
     SetBrightness(u8),
     SetColor(u16, u8),
+    SetColorTemp(u16),
     White,
 }
 
@@ -64,6 +65,7 @@ impl TapoController {
             } else {
                 info.saturation.unwrap_or(0).min(u8::MAX as u16) as u8
             },
+            color_temp: info.color_temp,
             updated: unix_now(),
         })
     }
@@ -74,7 +76,8 @@ impl TapoController {
             LightAction::Off => dev.off().await,
             LightAction::SetBrightness(v) => dev.set_brightness(v).await,
             LightAction::SetColor(h, s) => dev.set_hue_saturation(h, s).await,
-            LightAction::White => dev.set_color_temperature(4000).await,
+            LightAction::SetColorTemp(k) => dev.set_color_temperature(k).await,
+            LightAction::White => dev.set_color_temperature(3800).await,
         }
     }
 

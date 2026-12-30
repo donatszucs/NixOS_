@@ -73,16 +73,22 @@ case "$cmd" in
         width="${3:?missing width}"
         height="${4:?missing height}"
         mkdir -p "$SCALED_DIR"
-        base="$(basename "$src")"
-        out="$SCALED_DIR/${mon}_${width}x${height}_${base}.jpg"
-        if [ ! -f "$out" ] || [ "$src" -nt "$out" ]; then
+        out="$SCALED_DIR/${mon}.jpg"
+        meta="$SCALED_DIR/.${mon}.meta"
+        src_real="$(readlink -f "$src")"
+        src_mtime="$(stat -c '%Y' "$src_real" 2>/dev/null || echo 0)"
+        key="${src_real}|${src_mtime}|${width}x${height}"
+        # Stamp prevents skipping re-encode when switching to an older source file.
+        if [ ! -f "$out" ] || [ ! -f "$meta" ] || [ "$(cat "$meta" 2>/dev/null || true)" != "$key" ]; then
             tmp="${out}.tmp.$$.jpg"
-            if ffmpeg -nostdin -y -v error -i "$src" \
+            if ffmpeg -nostdin -y -v error -i "$src_real" \
                 -vf "scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}" \
                 -frames:v 1 -q:v 2 "$tmp"; then
                 mv -f "$tmp" "$out"
+                printf '%s\n' "$key" > "$meta"
             else
                 rm -f "$tmp"
+                exit 1
             fi
         fi
         printf '%s\n' "$out"

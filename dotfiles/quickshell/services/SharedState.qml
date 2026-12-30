@@ -157,9 +157,15 @@ Item {
     property int lightBrightness: 100
     property int lightHue: 30
     property int lightSaturation: 0
+    property int lightColorTemp: 3800
+    property bool lightIsColorMode: false
     property string lightDaemonCommand: "light_controller"
     property int targetBrightness: -1
     property int inFlightBrightness: -1
+    property int targetColorTemp: -1
+    property int inFlightColorTemp: -1
+    property int _pendingColorHue: -1
+    property int _pendingColorSat: -1
 
     FileView {
         id: peripheralStateFile
@@ -214,8 +220,28 @@ Item {
                 if (state.brightness !== undefined) root.lightBrightness = state.brightness
             }
 
-            if (state.hue !== undefined && !lightSetColorProc.running) root.lightHue = state.hue
-            if (state.saturation !== undefined && !lightSetColorProc.running) root.lightSaturation = state.saturation
+            var colorTempBusy = colorTempCommandTimer.running
+                || lightSetTempProc.running
+                || lightSetWhiteProc.running
+                || (root.targetColorTemp >= 0)
+                || (root.inFlightColorTemp >= 0)
+
+            var colorBusy = lightSetColorProc.running
+                || (root._pendingColorHue >= 0)
+                || lightSetWhiteProc.running
+                || colorTempBusy
+
+            if (!colorTempBusy && state.color_temp !== undefined) {
+                if (state.color_temp > 0) {
+                    root.lightColorTemp = Math.max(2500, Math.min(6500, state.color_temp))
+                    root.lightIsColorMode = false
+                } else if (!lightSetColorProc.running && root._pendingColorHue < 0) {
+                    root.lightIsColorMode = (state.saturation !== undefined && state.saturation > 0)
+                }
+            }
+
+            if (state.hue !== undefined && !colorBusy) root.lightHue = state.hue
+            if (state.saturation !== undefined && !colorBusy) root.lightSaturation = state.saturation
         } catch (error) {
         }
     }
@@ -250,7 +276,7 @@ Item {
 
         if (!root.lightActive) {
             root.lightActive = true
-            root.lightVariant = "light"
+            root.lightVariant = "dark"
         }
 
         var current = (root.targetBrightness >= 0) ? root.targetBrightness : root.lightBrightness
@@ -272,6 +298,10 @@ Item {
 
     function setLightBrightness(val) {
         if (!root.lightAvailable) return
+        if (!root.lightActive) {
+            root.lightActive = true
+            root.lightVariant = "dark"
+        }
         var next = Math.max(1, Math.min(100, val))
         root.lightBrightness = next
         root.targetBrightness = next
@@ -312,9 +342,77 @@ Item {
         }
     }
 
+    function setLightColorTemp(kelvin) {
+        if (!root.lightAvailable) return
+        var next = Math.max(2500, Math.min(6500, Math.round(kelvin)))
+        root._pendingColorHue = -1
+        root._pendingColorSat = -1
+        if (!root.lightActive) {
+            root.lightActive = true
+            root.lightVariant = "dark"
+        }
+        root.lightColorTemp = next
+        root.lightIsColorMode = false
+        root.lightHue = 0
+        root.lightSaturation = 0
+        root.targetColorTemp = next
+        colorTempCommandTimer.restart()
+    }
+
+    function startColorTempCommand() {
+        if (lightSetTempProc.running || root.targetColorTemp < 0) return
+        var target = root.targetColorTemp
+        root.targetColorTemp = -1
+        root.inFlightColorTemp = target
+        lightSetTempProc.targetTemp = target
+        lightSetTempProc.running = true
+    }
+
+    Timer {
+        id: colorTempCommandTimer
+        interval: 150
+        repeat: false
+        onTriggered: root.startColorTempCommand()
+    }
+
+    Process {
+        id: lightSetTempProc
+        property int targetTemp: 3800
+        command: ["sh", "-c", "light_controller temp " + targetTemp + " || ~/.nix-profile/bin/light_controller temp " + targetTemp]
+        onRunningChanged: {
+            if (!running) {
+                root.inFlightColorTemp = -1
+                if (root.targetColorTemp >= 0 && root.targetColorTemp !== targetTemp) {
+                    if (!colorTempCommandTimer.running) {
+                        root.startColorTempCommand()
+                    }
+                } else {
+                    root.refreshLightStatus()
+                }
+            }
+        }
+    }
+
     function setLightColor(hue, sat) {
-        lightSetColorProc.targetHue = hue
-        lightSetColorProc.targetSat = sat
+        if (!root.lightAvailable) return
+        colorTempCommandTimer.stop()
+        root.targetColorTemp = -1
+        var h = Math.max(0, Math.min(360, Math.round(hue)))
+        var s = Math.max(0, Math.min(100, Math.round(sat)))
+        if (!root.lightActive) {
+            root.lightActive = true
+            root.lightVariant = "dark"
+        }
+        root.lightHue = h
+        root.lightSaturation = s
+        root.lightIsColorMode = s > 0
+        if (lightSetColorProc.running) {
+            root._pendingColorHue = h
+            root._pendingColorSat = s
+            return
+        }
+        lightSetColorProc.targetHue = h
+        lightSetColorProc.targetSat = s
         lightSetColorProc.running = true
     }
 
@@ -323,10 +421,35 @@ Item {
         property int targetHue: 30
         property int targetSat: 0
         command: ["sh", "-c", "light_controller color " + targetHue + " " + targetSat + " || ~/.nix-profile/bin/light_controller color " + targetHue + " " + targetSat]
-        onRunningChanged: if (!running) root.refreshLightStatus()
+        onRunningChanged: {
+            if (!running) {
+                if (root._pendingColorHue >= 0) {
+                    var nextHue = root._pendingColorHue
+                    var nextSat = root._pendingColorSat
+                    root._pendingColorHue = -1
+                    root._pendingColorSat = -1
+                    lightSetColorProc.targetHue = nextHue
+                    lightSetColorProc.targetSat = nextSat
+                    lightSetColorProc.running = true
+                } else {
+                    root.refreshLightStatus()
+                }
+            }
+        }
     }
 
     function setLightWhite() {
+        if (!root.lightAvailable) return
+        colorTempCommandTimer.stop()
+        root.targetColorTemp = -1
+        root._pendingColorHue = -1
+        root._pendingColorSat = -1
+        root.lightActive = true
+        root.lightVariant = "dark"
+        root.lightColorTemp = 3800
+        root.lightIsColorMode = false
+        root.lightHue = 0
+        root.lightSaturation = 0
         lightSetWhiteProc.running = true
     }
 

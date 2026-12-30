@@ -12,7 +12,8 @@ DEFAULT="$DIR/default.jpg"
 
 mkdir -p "$TEMPS_DIR"
 
-echo "" > "$CONF_FILE"
+TMP_CONF="$(mktemp)"
+trap 'rm -f "$TMP_CONF"' EXIT
 
 while IFS=$'\t' read -r MON W H; do
     [ -n "$MON" ] || continue
@@ -37,8 +38,8 @@ while IFS=$'\t' read -r MON W H; do
         echo "    fit_mode = cover"
         echo "}"
         echo ""
-    } >> "$CONF_FILE"
-done < <(hyprctl monitors -j | jq -r '.[] | "\(.name)\t\(.width)\t\(.height)"')
+    } >> "$TMP_CONF"
+done < <(hyprctl monitors -j | jq -r 'sort_by(.name)[] | "\(.name)\t\(.width)\t\(.height)"')
 
 {
     echo "wallpaper {"
@@ -48,7 +49,12 @@ done < <(hyprctl monitors -j | jq -r '.[] | "\(.name)\t\(.width)\t\(.height)"')
     echo "}"
     echo ""
     echo "splash = false"
-} >> "$CONF_FILE"
+} >> "$TMP_CONF"
+
+if ! cmp -s "$TMP_CONF" "$CONF_FILE" 2>/dev/null; then
+    cp "$TMP_CONF" "$CONF_FILE"
+fi
+rm -f "$TMP_CONF"
 
 if [ "$CONFIG_ONLY" -eq 0 ]; then
     exec hyprpaper

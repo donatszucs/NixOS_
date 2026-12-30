@@ -28,6 +28,8 @@ pub struct LightState {
     pub brightness: u8,
     pub hue: u16,
     pub saturation: u8,
+    #[serde(default)]
+    pub color_temp: u16,
     pub updated: u64,
 }
 
@@ -46,6 +48,7 @@ impl Default for LightState {
             brightness: 0,
             hue: 30,
             saturation: 0,
+            color_temp: 3800,
             updated: unix_now(),
         }
     }
@@ -253,6 +256,7 @@ async fn handle_command(
             (LightAction::SetBrightness(target), tx)
         }
         ipc::LightCommand::SetColor(h, s, tx) => (LightAction::SetColor(h, s), tx),
+        ipc::LightCommand::SetTemp(k, tx) => (LightAction::SetColorTemp(k), tx),
         ipc::LightCommand::White(tx) => (LightAction::White, tx),
         ipc::LightCommand::Refresh(tx) => {
             refresh(controller, current, consecutive_failures).await;
