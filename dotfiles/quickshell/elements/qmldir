@@ -1,18 +1,21 @@
 module elements
-BarSection 1.0 BarSection.qml
-BaseCard 1.0 BaseCard.qml
-BatteryBadge 1.0 BatteryBadge.qml
-BorderProgressIndicator 1.0 BorderProgressIndicator.qml
-ExpandableModule 1.0 ExpandableModule.qml
-HeaderButton 1.0 HeaderButton.qml
-HoverMarqueeText 1.0 HoverMarqueeText.qml
-InverseRadius 1.0 InverseRadius.qml
-ListButton 1.0 ListButton.qml
-ModuleButton 1.0 ModuleButton.qml
-OuterShadow 1.0 OuterShadow.qml
-PillBarButton 1.0 PillBarButton.qml
-StyledSlider 1.0 StyledSlider.qml
-WindowContextMenu 1.0 WindowContextMenu.qml
+
 singleton Theme 1.0 Theme.qml
 
+BarSection 1.0 containers/BarSection.qml
+BaseCard 1.0 containers/BaseCard.qml
+ExpandableModule 1.0 containers/ExpandableModule.qml
+WindowContextMenu 1.0 containers/WindowContextMenu.qml
 
+HeaderButton 1.0 controls/HeaderButton.qml
+ListButton 1.0 controls/ListButton.qml
+ModuleButton 1.0 controls/ModuleButton.qml
+PillBarButton 1.0 controls/PillBarButton.qml
+StyledSlider 1.0 controls/StyledSlider.qml
+
+BatteryBadge 1.0 display/BatteryBadge.qml
+BorderProgressIndicator 1.0 display/BorderProgressIndicator.qml
+HoverMarqueeText 1.0 display/HoverMarqueeText.qml
+
+InverseRadius 1.0 effects/InverseRadius.qml
+OuterShadow 1.0 effects/OuterShadow.qml

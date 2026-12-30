@@ -1,5 +1,6 @@
 // Mask out the target interior so shadows do not darken translucent surfaces.
 import QtQuick
+import ".."
 
 Loader {
     id: root
@@ -58,7 +59,7 @@ Loader {
 
     sourceComponent: ShaderEffect {
         anchors.fill: parent
-        fragmentShader: Qt.resolvedUrl("shaders/outer_shadow.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("../shaders/outer_shadow.frag.qsb")
 
         property color shadowColor: root.shadowColor
         property vector4d radii: Qt.vector4d(root.rBR, root.rTR, root.rBL, root.rTL)

@@ -5,7 +5,8 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
-import "../services"
+import ".."
+import "../../services"
 
 Item {
     id: root

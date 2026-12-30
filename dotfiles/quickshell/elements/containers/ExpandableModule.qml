@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
-import "../services"
+import ".."
+import "../../services"
 
 ModuleButton {
     id: root
