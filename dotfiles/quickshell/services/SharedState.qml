@@ -397,6 +397,24 @@ Item {
     function getNotificationMeta(n) { return n ? (root._notifMeta[root.notifKey(n)] || null) : null }
     function getAddedAt(n) { var m = root.getNotificationMeta(n); return m ? m.addedAt : 0 }
 
+    readonly property var _shortDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    readonly property var _shortMonths: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    function formatNotificationTimestamp(addedAt, nowMs) {
+        var now = (nowMs !== undefined && nowMs > 0) ? nowMs : Date.now()
+        var ts = (addedAt !== undefined && addedAt > 0) ? addedAt : now
+        var d = new Date(ts)
+        var timeStr = Qt.formatDateTime(d, "HH:mm")
+        var ageMs = now - ts
+        var dayMs = 86400000
+        if (ageMs < dayMs) return timeStr
+        var nowDate = new Date(now)
+        if (ageMs < 7 * dayMs && d.getDay() !== nowDate.getDay()) {
+            return root._shortDays[d.getDay()] + " " + timeStr
+        }
+        return root._shortMonths[d.getMonth()] + " " + d.getDate() + " " + timeStr
+    }
+
     // Reconcile ListModel using remove/move/insert only so delegates keep animations.
     function syncModel(model, role, values) {
         var keep = {}
@@ -623,7 +641,6 @@ Item {
         var now = Date.now()
         var prev = root._notifMeta[k]
         root._notifMeta[k] = {
-            timestamp: Qt.formatDateTime(new Date(now), "HH:mm"),
             addedAt: now,
             cachedImage: (n.image && n.image !== "") ? n.image : (prev ? prev.cachedImage : "")
         }

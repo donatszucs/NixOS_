@@ -77,8 +77,22 @@ Item {
         }
     }
 
+    property int timeTick: 0
+
+    Timer {
+        id: timestampRefreshTimer
+        interval: 60000
+        repeat: true
+        running: notifCenter.isCardOpen && notifCenter.totalCount > 0
+        onTriggered: notifCenter.timeTick += 1
+    }
+
+    onShowAllNotificationsChanged: if (showAllNotifications) timeTick += 1
+
     onIsCardOpenChanged: {
-        if (!isCardOpen) {
+        if (isCardOpen) {
+            timeTick += 1
+        } else {
             card.volExpanded = false
             notifFlickable.contentY = 0
         }
@@ -502,7 +516,12 @@ Item {
         onWantTimerBorderChanged: if (wantTimerBorder) _timerBorderActive = true
 
         property string cachedImage: ""
-        property string timestampText: ""
+        property double addedAt: 0
+        readonly property string timestampText: {
+            var _tick = notifCenter.timeTick
+            void(_tick)
+            return SharedState.formatNotificationTimestamp(toastRow.addedAt)
+        }
 
         readonly property bool hasInlineReply: !!(notif && notif.hasInlineReply)
         readonly property bool hasActions: !!(notif && notif.actions && notif.actions.length > 0)
@@ -519,7 +538,7 @@ Item {
 
         function syncMeta() {
             var meta = SharedState.getNotificationMeta(toastRow.notif)
-            toastRow.timestampText = meta ? meta.timestamp : Qt.formatDateTime(new Date(), "HH:mm")
+            toastRow.addedAt = (meta && meta.addedAt > 0) ? meta.addedAt : Date.now()
             toastRow.cachedImage = (meta && meta.cachedImage) ? meta.cachedImage : ((toastRow.notif && toastRow.notif.image) ? toastRow.notif.image : "")
         }
 
@@ -715,7 +734,7 @@ Item {
                     elide: Text.ElideRight
                     maximumLineCount: 2
                     Layout.fillWidth: true
-                    Layout.rightMargin: 40
+                    Layout.rightMargin: Math.max(40, Math.ceil(timeText.implicitWidth) + 18)
                 }
             }
 
