@@ -24,6 +24,39 @@ ExpandableModule {
         SharedState.fetchWeather()
     }
 
+    function weatherAccentColor(icon) {
+        if (icon === "󰖙" || icon === "󰖔") return Theme.statusYellow
+        if (icon === "󰖕" || icon === "󰼱") return Theme.paletteAccent
+        if (icon === "󰖗") return Theme.statusBlue
+        if (icon === "󰼶" || icon === "󰙿") return Qt.lighter(Theme.statusBlue, 1.32)
+        if (icon === "󰖓") return Theme.statusRed
+        return Theme.palettePaper
+    }
+
+    function tempColor(t) {
+        function lerpColor(a, b, f) {
+            var k = Math.max(0, Math.min(1, f))
+            return Qt.rgba(
+                a.r + (b.r - a.r) * k,
+                a.g + (b.g - a.g) * k,
+                a.b + (b.b - a.b) * k,
+                1.0
+            )
+        }
+        var cCold = Qt.lighter(Theme.statusBlue, 1.3)
+        var cCool = Theme.statusBlue
+        var cMild = Theme.statusGreen
+        var cWarm = Theme.statusYellow
+        var cHot = Theme.statusRed
+
+        if (t <= 0) return cCold
+        if (t <= 10) return lerpColor(cCold, cCool, t / 10)
+        if (t <= 18) return lerpColor(cCool, cMild, (t - 10) / 8)
+        if (t <= 25) return lerpColor(cMild, cWarm, (t - 18) / 7)
+        if (t <= 33) return lerpColor(cWarm, cHot, (t - 25) / 8)
+        return cHot
+    }
+
     cardWidth: 310
     naturalWidth: Math.max(80, Math.round(weatherPillRow.implicitWidth + 30))
     dropdownAlignment: "center"
@@ -357,7 +390,7 @@ ExpandableModule {
                 BaseCard {
                     id: dailyCard
                     Layout.fillWidth: true
-                    implicitHeight: dailyCard.headerBar.height + 130
+                    implicitHeight: dailyCard.headerBar.height + 140
                     hasHeader: true
 
                     headerContent: [
@@ -402,6 +435,9 @@ ExpandableModule {
                         anchors.right: parent.right
                         anchors.topMargin: 5
                         anchors.bottomMargin: 8
+                        anchors.leftMargin: dailyCard.frameWidth
+                        anchors.rightMargin: dailyCard.frameWidth
+                        clip: true
                         model: root.dailyForecast
                         orientation: ListView.Horizontal
                         currentIndex: 2
@@ -409,6 +445,9 @@ ExpandableModule {
                         onCurrentIndexChanged: {
                             if (currentIndex < 2) {
                                 currentIndex = 2
+                            }
+                            if (currentIndex > root.dailyForecast.length - 2) {
+                                currentIndex = root.dailyForecast.length - 2
                             }
                         }
                     
@@ -418,6 +457,26 @@ ExpandableModule {
                         snapMode: ListView.SnapToItem
                         
                         spacing: 15
+
+                        readonly property real weekMinTemp: {
+                            var list = root.dailyForecast
+                            if (!list || list.length === 0) return 0
+                            var mn = list[0].minTemp
+                            for (var i = 1; i < list.length; i++) {
+                                if (list[i].minTemp < mn) mn = list[i].minTemp
+                            }
+                            return mn
+                        }
+
+                        readonly property real weekMaxTemp: {
+                            var list = root.dailyForecast
+                            if (!list || list.length === 0) return 1
+                            var mx = list[0].maxTemp
+                            for (var i = 1; i < list.length; i++) {
+                                if (list[i].maxTemp > mx) mx = list[i].maxTemp
+                            }
+                            return mx
+                        }
 
                         MouseArea {
                             anchors.fill: parent
@@ -441,25 +500,33 @@ ExpandableModule {
                             property real viewCenter: carousel.contentX + carousel.width / 2
                             property real centerDist: itemCenter - viewCenter
                             
-                            // Deadzone keeps 3 cards in full focus (centers at -90, 0, +90).
+                            // Deadzone keeps 3 cards in full focus (85px pitch).
                             property real absCenterDist: Math.abs(centerDist)
-                            property real outOfFocusDist: Math.max(0, absCenterDist - 90)
+                            property real outOfFocusDist: Math.max(0, absCenterDist - 85)
                             
-                            property real absDist: Math.min(1.0, outOfFocusDist / 100)
-                            property real effectiveNormDist: (centerDist < 0 ? -1 : 1) * absDist
+                            property real absDist: Math.min(1.0, outOfFocusDist / 85)
+                            readonly property real dir: centerDist < 0 ? -1 : 1
+
+                            readonly property bool isToday: modelData.day === "Today"
+                            readonly property bool isPast: index < 2
+                            readonly property real centerFocus: Math.max(0, 1.0 - absCenterDist / 90)
+                            readonly property color accentColor: root.weatherAccentColor(modelData.icon)
+                            readonly property bool isHovered: cardMouse.containsMouse && !isPast
                             
                             z: 100 - absDist * 100
                             
                             Item {
                                 width: 70
-                                height: 90
+                                height: 96
                                 anchors.centerIn: parent
+                                opacity: 1.0 - delegateRoot.absDist * delegateRoot.absDist
+                                visible: opacity > 0.01
                                 
                                 // Base 1.1 scale in focus zone plus 0.1 at center.
-                                scale: 1.1 - 0.4 * delegateRoot.absDist + Math.max(0, 1.0 - delegateRoot.absCenterDist / 90) * 0.1
+                                scale: 1.1 - 0.4 * delegateRoot.absDist + delegateRoot.centerFocus * 0.1
                                 
                                 transform: Translate {
-                                    x: -Math.pow(delegateRoot.effectiveNormDist, 3) * 100
+                                    x: -delegateRoot.dir * (delegateRoot.absDist * delegateRoot.absDist * 75 + Math.max(0, delegateRoot.outOfFocusDist - 85))
                                 }
                                 
                                 RectangularShadow {
@@ -467,25 +534,45 @@ ExpandableModule {
                                     anchors.fill: cardBg
                                     radius: cardBg.radius
                                     blur: 10
-                                    color: Qt.rgba(0, 0, 0, 0.55)
+                                    color: Qt.rgba(0, 0, 0, 0.58)
                                 }
 
                                 Rectangle {
                                     id: cardBg
                                     anchors.fill: parent
-                                    color: Qt.darker(Theme.palettePaper, 1.1 + delegateRoot.absDist * 0.55)
                                     radius: Theme.cardItemRadius
+                                    // High ink alpha prevents text bleed-through between overlapping cards.
+                                    color: Theme.glassColor(
+                                        delegateRoot.accentColor,
+                                        delegateRoot.isPast ? 0.06 : (delegateRoot.isToday || delegateRoot.isHovered ? 0.18 : 0.11),
+                                        0.90
+                                    )
+
+                                    Rectangle {
+                                        anchors.top: parent.top
+                                        anchors.topMargin: 4
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        width: delegateRoot.isToday ? 24 : 12
+                                        height: 2
+                                        radius: 1
+                                        color: delegateRoot.accentColor
+                                        opacity: delegateRoot.isPast ? 0.15 : (delegateRoot.isToday ? 0.9 : 0.35)
+                                    }
                                 }
                                 
                                 ColumnLayout {
                                     id: dailyCol
-                                    anchors.centerIn: parent
-                                    spacing: 1
-                                    opacity: 1.0 - delegateRoot.absDist * 0.4
+                                    anchors.fill: parent
+                                    anchors.topMargin: 8
+                                    anchors.bottomMargin: 7
+                                    anchors.leftMargin: 4
+                                    anchors.rightMargin: 4
+                                    spacing: 0
+                                    opacity: (1.0 - delegateRoot.absDist * 0.45) * (delegateRoot.isPast ? 0.68 : 1.0)
                                     
                                     Text {
                                         text: modelData.day
-                                        color: Theme.textDark
+                                        color: delegateRoot.isToday ? delegateRoot.accentColor : Theme.textPrimary
                                         font.family: Theme.font
                                         font.pixelSize: Theme.fontSize - 3
                                         font.bold: true
@@ -493,41 +580,78 @@ ExpandableModule {
                                     }
                                     Text {
                                         text: modelData.date
-                                        color: Theme.textDark
-                                        font.family: Theme.font
-                                        font.pixelSize: Theme.fontSize - 3
-                                        opacity: 0.7
-                                        Layout.alignment: Qt.AlignHCenter
-                                    }
-                                    Item { Layout.preferredHeight: 2 }
-                                    Text {
-                                        text: modelData.icon
-                                        color: Theme.textDark
-                                        font.family: Theme.font
-                                        font.pixelSize: Theme.fontSize
-                                        Layout.alignment: Qt.AlignHCenter
-                                    }
-                                    Text {
-                                        text: modelData.maxTemp + "°"
-                                        color: Theme.textDark
-                                        font.family: Theme.font
-                                        font.pixelSize: Theme.fontSize - 2
-                                        font.bold: true
-                                        Layout.alignment: Qt.AlignHCenter
-                                    }
-                                    Text {
-                                        text: modelData.minTemp + "°"
-                                        color: Theme.textDark
-                                        opacity: 0.6
+                                        color: Theme.textPrimary
                                         font.family: Theme.font
                                         font.pixelSize: Theme.fontSize - 4
+                                        opacity: 0.55
                                         Layout.alignment: Qt.AlignHCenter
+                                    }
+
+                                    Text {
+                                        text: modelData.icon
+                                        color: delegateRoot.accentColor
+                                        font.family: Theme.font
+                                        font.pixelSize: Theme.fontSize + 4
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.topMargin: 4
+                                        Layout.bottomMargin: 3
+                                    }
+
+                                    RowLayout {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        spacing: 4
+
+                                        Text {
+                                            text: modelData.maxTemp + "°"
+                                            color: Theme.textPrimary
+                                            font.family: Theme.font
+                                            font.pixelSize: Theme.fontSize - 2
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            text: modelData.minTemp + "°"
+                                            color: Theme.textPrimary
+                                            opacity: 0.55
+                                            font.family: Theme.font
+                                            font.pixelSize: Theme.fontSize - 4
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        id: tempTrack
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.topMargin: 4
+                                        Layout.preferredWidth: 46
+                                        Layout.preferredHeight: 3
+                                        radius: 1.5
+                                        color: Qt.rgba(1, 1, 1, 0.12)
+
+                                        Rectangle {
+                                            readonly property real span: Math.max(1, carousel.weekMaxTemp - carousel.weekMinTemp)
+                                            readonly property real clampedStart: Math.max(0, Math.min(1, (modelData.minTemp - carousel.weekMinTemp) / span))
+                                            readonly property real clampedEnd: Math.max(clampedStart, Math.min(1, (modelData.maxTemp - carousel.weekMinTemp) / span))
+                                            readonly property real segW: Math.max(8, (clampedEnd - clampedStart) * tempTrack.width)
+
+                                            x: Math.min(tempTrack.width - segW, Math.max(0, clampedStart * tempTrack.width))
+                                            width: Math.min(tempTrack.width, segW)
+                                            height: parent.height
+                                            radius: parent.radius
+
+                                            gradient: Gradient {
+                                                orientation: Gradient.Horizontal
+                                                GradientStop { position: 0.0; color: root.tempColor(modelData.minTemp) }
+                                                GradientStop { position: 1.0; color: root.tempColor(modelData.maxTemp) }
+                                            }
+                                        }
                                     }
                                 }
                             }
                             
                             MouseArea {
+                                id: cardMouse
                                 anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: delegateRoot.isPast ? Qt.ArrowCursor : Qt.PointingHandCursor
                                 preventStealing: false
                                 onClicked: {
                                     if (index >= 2) {
