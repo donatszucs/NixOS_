@@ -235,7 +235,7 @@ ExpandableModule {
             BaseCard {
                 id: colorCard
                 Layout.fillWidth: true
-                implicitHeight: headerBar.height + 150
+                implicitHeight: headerBar.height + 115
                 headerTitle: "Color"
 
                 headerControls: [
@@ -276,9 +276,9 @@ ExpandableModule {
 
                         RectangularShadow {
                             anchors.fill: parent
-                            anchors.margins: 4
-                            radius: Theme.cardRadius - 2
-                            blur: 10
+                            anchors.margins: 5
+                            radius: Theme.cardRadius - 3
+                            blur: 13
                             spread: 0
                             color: "white"
                         }
@@ -287,13 +287,14 @@ ExpandableModule {
                     Item {
                         id: colorPickerGradient
                         anchors.fill: parent
+                        opacity: 1.0
                         layer.enabled: width > 0 && height > 0
                         layer.smooth: true
                         layer.effect: MultiEffect {
                             maskEnabled: true
                             maskSource: colorPickerMask
-                            maskThresholdMin: 0.52
-                            maskSpreadAtMin: 0.96
+                            maskThresholdMin: 0.60
+                            maskSpreadAtMin: 0.99
                         }
 
                         Rectangle {
@@ -324,8 +325,8 @@ ExpandableModule {
                         width: 14
                         height: 14
                         radius: 7
-                        x: Math.max(4, Math.min(colorPickerArea.width - width - 4, (SharedState.lightHue / 360.0) * colorPickerArea.width - width / 2))
-                        y: Math.max(4, Math.min(colorPickerArea.height - height - 4, (1.0 - SharedState.lightSaturation / 100.0) * colorPickerArea.height - height / 2))
+                        x: Math.max(5, Math.min(colorPickerArea.width - width - 5, (SharedState.lightHue / 360.0) * colorPickerArea.width - width / 2))
+                        y: Math.max(5, Math.min(colorPickerArea.height - height - 5, (1.0 - SharedState.lightSaturation / 100.0) * colorPickerArea.height - height / 2))
                         color: "transparent"
                         border.width: 2
                         border.color: Theme.paletteInk
@@ -340,7 +341,7 @@ ExpandableModule {
                             width: 10
                             height: 10
                             radius: 5
-                            color: Qt.hsva(SharedState.lightHue / 360.0, SharedState.lightSaturation / 100.0, 1.0, 1.0)
+                            color: Qt.hsva(SharedState.lightHue, SharedState.lightSaturation)
                             border.width: 2
                             border.color: "white"
                         }
